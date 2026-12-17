@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 
-export const PEEL_THRESHOLD_RATIO = 0.4;
+export const PEEL_THRESHOLD_RATIO = 0.46;
 
 export function buildAccountGradient(hex: string): string {
   return `linear-gradient(135deg, ${hex} 0%, color-mix(in srgb, ${hex} 72%, #111827) 100%)`;
@@ -408,9 +408,9 @@ export function useFreePeelGesture(
     st.uy = uy;
 
     const rawSpan = Math.abs(st.w * ux) + Math.abs(st.h * uy);
-    const span = compact ? Math.min(rawSpan, 118) : rawSpan;
-    const responseGain = compact ? 0.92 : 0.68;
-    const p = Math.max(0, Math.min(1, (dist * responseGain) / Math.max(64, span)));
+    const span = compact ? Math.min(rawSpan, 140) : rawSpan;
+    const responseGain = compact ? 0.78 : 0.62;
+    const p = Math.max(0, Math.min(1, (dist * responseGain) / Math.max(80, span)));
     st.progress = p;
     setPeelState({ ux, uy, progress: p, w: st.w, h: st.h });
   }
@@ -447,7 +447,7 @@ export function useFreePeelGesture(
       return;
     }
 
-    if (finalP >= peelThreshold || (finalP >= (compact ? 0.12 : 0.16) && velocity > (compact ? 0.35 : 0.5))) {
+    if (finalP >= peelThreshold || (finalP >= (compact ? 0.16 : 0.24) && velocity > (compact ? 0.45 : 0.68))) {
       setAnimatingOut(true);
       animateProgress(finalP, 1.06, ux, uy, w, h, 240, () => {
         setAnimatingOut(false);

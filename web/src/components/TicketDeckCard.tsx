@@ -1,4 +1,12 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Repeat, Ticket } from 'lucide-react';
 import type { CurrencyCode } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
@@ -24,6 +32,7 @@ interface DeckItem {
 }
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const CARD_STEP_PX = 88;
 
 export function TicketDeckCard() {
   const {
@@ -35,26 +44,30 @@ export function TicketDeckCard() {
     openHealthCategory,
     openTicketDetail,
   } = useApp();
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [swipeDragX, setSwipeDragX] = useState(0);
+
+  // Continuous floating-point card position (unbounded, wraps circularly around items.length)
+  const [deckPos, setDeckPos] = useState(0);
+  const posRef = useRef(0);
+  const animRafRef = useRef<number | null>(null);
+  const suppressCardClickRef = useRef(false);
+
   const swipeRef = useRef<{
     active: boolean;
     locked: 'x' | 'y' | null;
     pointerId: number;
     startX: number;
     startY: number;
-    startTime: number;
-    lastDx: number;
+    startPos: number;
+    samples: Array<{ t: number; x: number }>;
   }>({
     active: false,
     locked: null,
     pointerId: -1,
     startX: 0,
     startY: 0,
-    startTime: 0,
-    lastDx: 0,
+    startPos: 0,
+    samples: [],
   });
-  const suppressCardClickRef = useRef(false);
 
   const today = todayIso();
 
@@ -90,29 +103,102 @@ export function TicketDeckCard() {
     return [...planItems, ...subItems].sort((a, b) => a.daysLeft - b.daysLeft);
   }, [plannedExpenses, subscriptions, convertToDisplay, today]);
 
+  const stopAnimation = useCallback(() => {
+    if (animRafRef.current !== null) {
+      cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => stopAnimation(), [stopAnimation]);
+
+  const animateToTarget = useCallback(
+    (targetPos: number, durationMs = 240) => {
+      stopAnimation();
+      const fromPos = posRef.current;
+      const delta = targetPos - fromPos;
+      if (Math.abs(delta) < 0.001) {
+        posRef.current = targetPos;
+        setDeckPos(targetPos);
+        return;
+      }
+      const startTime = performance.now();
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const next = fromPos + delta * eased;
+        posRef.current = next;
+        setDeckPos(next);
+        if (progress < 1) {
+          animRafRef.current = requestAnimationFrame(tick);
+        } else {
+          animRafRef.current = null;
+        }
+      };
+      animRafRef.current = requestAnimationFrame(tick);
+    },
+    [stopAnimation]
+  );
+
+  const startInertiaAndSnap = useCallback(
+    (initialVelCardsPerMs: number) => {
+      stopAnimation();
+      let vel = Math.max(-0.022, Math.min(0.022, initialVelCardsPerMs));
+      let lastTime = performance.now();
+
+      if (Math.abs(vel) < 0.0012) {
+        animateToTarget(Math.round(posRef.current), 200);
+        return;
+      }
+
+      const tick = (now: number) => {
+        const dt = Math.min(34, Math.max(1, now - lastTime));
+        lastTime = now;
+
+        posRef.current += vel * dt;
+        setDeckPos(posRef.current);
+
+        // Smooth exponential deceleration so one flick glides continuously through multiple cards
+        vel *= Math.pow(0.925, dt / 16.67);
+
+        if (Math.abs(vel) > 0.00065) {
+          animRafRef.current = requestAnimationFrame(tick);
+        } else {
+          animRafRef.current = null;
+          const biasedTarget = Math.round(posRef.current + Math.sign(vel) * 0.18);
+          animateToTarget(biasedTarget, 220);
+        }
+      };
+      animRafRef.current = requestAnimationFrame(tick);
+    },
+    [animateToTarget, stopAnimation]
+  );
+
   if (items.length === 0) return null;
 
-  const safeIdx = Math.min(activeIdx, items.length - 1);
+  const n = items.length;
+  const safeIdx = ((Math.round(deckPos) % n) + n) % n;
   const active = items[safeIdx];
   const targetDateObj = new Date(`${active.date}T00:00:00`);
   const dateReadable = `${WEEKDAYS[targetDateObj.getDay()]} · ${targetDateObj.getMonth() + 1}月${targetDateObj.getDate()}日`;
 
   const step = (delta: number) => {
-    setActiveIdx((i) => (i + delta + items.length) % items.length);
+    animateToTarget(Math.round(posRef.current) + delta, 240);
   };
 
   const handleDeckPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (items.length <= 1) return;
+    if (n <= 1) return;
+    stopAnimation();
+    const now = performance.now();
     swipeRef.current = {
       active: true,
       locked: null,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startTime: performance.now(),
-      lastDx: 0,
+      startPos: posRef.current,
+      samples: [{ t: now, x: e.clientX }],
     };
-    setSwipeDragX(0);
   };
 
   const handleDeckPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -122,8 +208,8 @@ export function TicketDeckCard() {
     const dy = e.clientY - st.startY;
 
     if (!st.locked) {
-      if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dx) >= Math.abs(dy) * 1.1) {
+      if (Math.hypot(dx, dy) < 6) return;
+      if (Math.abs(dx) >= Math.abs(dy) * 1.05) {
         st.locked = 'x';
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -138,9 +224,15 @@ export function TicketDeckCard() {
     }
 
     if (st.locked === 'x') {
-      const clamped = Math.max(-135, Math.min(135, dx));
-      st.lastDx = clamped;
-      setSwipeDragX(clamped);
+      const nextPos = st.startPos - dx / CARD_STEP_PX;
+      posRef.current = nextPos;
+      setDeckPos(nextPos);
+
+      const now = performance.now();
+      st.samples.push({ t: now, x: e.clientX });
+      while (st.samples.length > 2 && now - st.samples[0].t > 95) {
+        st.samples.shift();
+      }
     }
   };
 
@@ -148,14 +240,12 @@ export function TicketDeckCard() {
     const st = swipeRef.current;
     if (!st.active || st.pointerId !== e.pointerId) return;
     const lockedX = st.locked === 'x';
-    const finalDx = st.lastDx;
-    const elapsed = Math.max(1, performance.now() - st.startTime);
-    const velocity = Math.abs(finalDx) / elapsed;
+    const samples = st.samples;
 
     st.active = false;
     st.locked = null;
     st.pointerId = -1;
-    st.lastDx = 0;
+    st.samples = [];
 
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -165,26 +255,27 @@ export function TicketDeckCard() {
       // ignore
     }
 
-    setSwipeDragX(0);
-
     if (lockedX) {
       suppressCardClickRef.current = true;
       window.setTimeout(() => {
         suppressCardClickRef.current = false;
       }, 90);
 
-      if (finalDx <= -40 || (finalDx <= -18 && velocity > 0.32)) {
-        step(1);
-      } else if (finalDx >= 40 || (finalDx >= 18 && velocity > 0.32)) {
-        step(-1);
+      let velCardsPerMs = 0;
+      if (samples.length >= 2) {
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const dt = Math.max(12, last.t - first.t);
+        velCardsPerMs = -(last.x - first.x) / CARD_STEP_PX / dt;
       }
+      startInertiaAndSnap(velCardsPerMs);
     }
   };
 
+  const modPos = ((deckPos % n) + n) % n;
+
   return (
-    <div
-      className="glass-card relative rounded-[22px] overflow-hidden p-5 sm:p-6 flex flex-col justify-between min-h-[322px]"
-    >
+    <div className="glass-card relative rounded-[22px] overflow-hidden p-5 sm:p-6 flex flex-col justify-between min-h-[322px]">
       {/* Top Row: Countdown + Nav Buttons */}
       <div className="flex items-start justify-between gap-3 relative z-10">
         <div>
@@ -228,7 +319,7 @@ export function TicketDeckCard() {
         </div>
       </div>
 
-      {/* Center: Fanned 3D Matte Ticket Deck (Supports Touch & Mouse Horizontal Swipe) */}
+      {/* Center: Continuous Circular Fanned Ticket Deck */}
       <div
         onPointerDown={handleDeckPointerDown}
         onPointerMove={handleDeckPointerMove}
@@ -237,27 +328,28 @@ export function TicketDeckCard() {
         className="relative h-[196px] my-3 flex items-center justify-center select-none touch-pan-y cursor-grab active:cursor-grabbing"
       >
         {items.map((item, idx) => {
-          let offset = idx - safeIdx;
-          if (items.length > 2) {
-            if (offset > items.length / 2) offset -= items.length;
-            if (offset < -items.length / 2) offset += items.length;
+          let offset = idx - modPos;
+          if (n > 1) {
+            if (offset > n / 2) offset -= n;
+            if (offset < -n / 2) offset += n;
           }
-          if (Math.abs(offset) > 2) return null;
+          const absOff = Math.abs(offset);
+          if (absOff > 2.55) return null;
 
-          const isCenter = offset === 0;
-          const liveShiftX = isCenter ? swipeDragX : swipeDragX * 0.32;
-          const liveRotate = isCenter ? swipeDragX * 0.055 : swipeDragX * 0.015;
-          const rotateDeg = offset * 8.5 + liveRotate;
-          const translateX = offset * 60 + liveShiftX;
-          const translateY = Math.abs(offset) * 8;
-          const scale = isCenter ? 1 : Math.max(0.84, 1 - Math.abs(offset) * 0.08);
-          const zIndex = 20 - Math.abs(offset) * 4;
-          const opacity = isCenter ? 1 : Math.max(0.62, 0.9 - Math.abs(offset) * 0.18);
+          const isCenter = absOff < 0.35;
+          const translateX = offset * 66;
+          const translateY = absOff * 8;
+          const rotateDeg = offset * 8.2;
+          const scale = Math.max(0.8, 1 - absOff * 0.085);
+          const zIndex = Math.round(30 - absOff * 10);
+          const opacity = absOff <= 2 ? Math.max(0.56, 1 - absOff * 0.2) : Math.max(0, 0.6 - (absOff - 2) * 1.1);
+          const bodyOpacity = Math.max(0, Math.min(1, 1 - absOff * 1.45));
           const borderCol = `color-mix(in srgb, ${item.color} 38%, var(--card-border))`;
 
           const cardStyle = {
-            transform: `translateX(${translateX.toFixed(1)}px) translateY(${translateY}px) rotate(${rotateDeg.toFixed(2)}deg) scale(${scale})`,
-            transition: swipeDragX !== 0 ? 'none' : undefined,
+            transform: `translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) rotate(${rotateDeg.toFixed(2)}deg) scale(${scale.toFixed(3)})`,
+            transition: 'none',
+            willChange: 'transform',
             zIndex,
             opacity,
             borderColor: borderCol,
@@ -271,15 +363,13 @@ export function TicketDeckCard() {
               onClick={() => {
                 if (suppressCardClickRef.current) return;
                 if (isCenter) openTicketDetail({ kind: item.kind, id: item.id });
-                else setActiveIdx(idx);
+                else animateToTarget(posRef.current + offset, 240);
               }}
               style={cardStyle}
               className="ticket-stub laser-ticket-surface absolute w-[224px] sm:w-[248px] rounded-[18px] border overflow-hidden text-center cursor-pointer"
             >
-              {/* Subtle Halftone Paper Texture */}
               <TicketPaperTexture />
 
-              {/* Slanted-Stripe Top Tech Header Bar (in item's own color) */}
               <div
                 className="relative z-10 px-3.5 py-1.5 flex items-center justify-between text-[9px] font-mono font-extrabold tracking-[0.15em] text-white"
                 style={{
@@ -291,25 +381,16 @@ export function TicketDeckCard() {
                 <span className="relative z-10">NO.{String(idx + 1).padStart(2, '0')}</span>
               </div>
 
-              {/* Semicircular Ticket Notches */}
               <span
                 className="ticket-notch-l border-r z-20"
-                style={{
-                  background: 'rgb(var(--card-rgb))',
-                  borderColor: borderCol,
-                }}
+                style={{ background: 'rgb(var(--card-rgb))', borderColor: borderCol }}
               />
               <span
                 className="ticket-notch-r border-l z-20"
-                style={{
-                  background: 'rgb(var(--card-rgb))',
-                  borderColor: borderCol,
-                }}
+                style={{ background: 'rgb(var(--card-rgb))', borderColor: borderCol }}
               />
 
-              {/* Body (hidden on side background cards so fanned cards never overlap cropped text fragments) */}
-              <div className={`relative z-10 px-4 pt-3 pb-3 transition-opacity duration-200 ${isCenter ? 'opacity-100' : 'opacity-0'}`}>
-                {/* Halo Watermark behind Icon (in item's own color) */}
+              <div className="relative z-10 px-4 pt-3 pb-3" style={{ opacity: bodyOpacity }}>
                 <HaloWatermark
                   color={item.color}
                   className="absolute left-1/2 top-2 -translate-x-1/2 w-20 h-20 opacity-55"
@@ -327,7 +408,6 @@ export function TicketDeckCard() {
                   {item.date.slice(5)} · {item.subtitle}
                 </div>
 
-                {/* Sawtooth Perforated Tear Line */}
                 <TicketSawtoothSeam
                   orientation="horizontal"
                   lineOnly
@@ -367,19 +447,18 @@ export function TicketDeckCard() {
 
       {/* Bottom: Interactive Timeline Tick Ruler */}
       <div className="relative pt-2 z-10">
-        <div className="flex items-end justify-between gap-1 px-2 h-6 relative">
-          {/* Center Active Indicator Needle */}
+        <div className="flex items-end justify-between gap-1 px-2 h-6 relative overflow-hidden">
           <div
             className="absolute left-1/2 -translate-x-1/2 bottom-0 w-[2px] h-6 rounded-full transition-colors duration-300"
             style={{ background: active.color }}
           />
           {Array.from({ length: 25 }, (_, i) => {
-            const isMajor = i % 4 === 0;
+            const shifted = ((i + Math.round(deckPos * 2)) % 4 + 4) % 4 === 0;
             return (
               <span
                 key={i}
-                className="w-[1px] rounded-full bg-[var(--text-muted)]/40"
-                style={{ height: isMajor ? '12px' : '6px' }}
+                className="w-[1px] rounded-full bg-[var(--text-muted)]/40 transition-[height] duration-150"
+                style={{ height: shifted ? '12px' : '6px' }}
               />
             );
           })}

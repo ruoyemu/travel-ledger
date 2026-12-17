@@ -101,29 +101,32 @@ export function AccountsView() {
           随行行囊
         </h1>
 
-        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 min-w-0">
+        <div className="w-full sm:w-auto flex items-center gap-2 min-w-0">
           <CurrencySwitcherButton
             open={currencyPanelOpen}
             onToggle={() => setCurrencyPanelOpen((o) => !o)}
             compact
+            className="flex-1 sm:flex-none"
           />
 
           <button
             type="button"
             onClick={() => void handleRefreshRates()}
             disabled={refreshingRates}
-            className="btn-secondary pressable px-2.5 sm:px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center gap-1.5"
+            className="btn-secondary pressable px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0"
+            title="刷新公开汇率"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshingRates ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">刷新汇率</span>
           </button>
+
           {!allRevealed && accounts.length > 0 && (
             <button
               type="button"
               onClick={handleRevealAll}
-              className="btn-secondary pressable px-2.5 sm:px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center gap-1.5"
+              className="btn-secondary pressable flex-1 sm:flex-none px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center justify-center gap-1.5"
             >
-              <Eye className="w-3.5 h-3.5 text-income" />
+              <Eye className="w-3.5 h-3.5 text-income shrink-0" />
               <span>全部撕膜</span>
             </button>
           )}
@@ -131,27 +134,19 @@ export function AccountsView() {
             <button
               type="button"
               onClick={handleCoverAll}
-              className="btn-secondary pressable px-2.5 sm:px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center gap-1.5"
+              className="btn-secondary pressable flex-1 sm:flex-none px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center justify-center gap-1.5"
             >
-              <PeelCornerIcon className="w-3.5 h-3.5 text-accent" />
+              <PeelCornerIcon className="w-3.5 h-3.5 text-accent shrink-0" />
               <span>全部贴膜</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setAddAccountOpen(true)}
-            className="btn-accent pressable px-3.5 sm:px-4 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>新增账户</span>
-          </button>
         </div>
       </div>
 
       {currencyPanelOpen && <CurrencySwitcherPanel onClose={() => setCurrencyPanelOpen(false)} />}
 
-      {/* Unified Single-Row 3-Column KPI Strip */}
-      <div className="glass-card rounded-[20px] overflow-hidden grid grid-cols-3 divide-x divide-hairline">
+      {/* Unified KPI Panel: Full-Width Total Assets Row + 3-Column Action Row */}
+      <div className="glass-card rounded-[20px] overflow-hidden">
         <PeelFilmKpiCell
           covered={!allRevealed}
           accentColor="#b85c3b"
@@ -159,14 +154,14 @@ export function AccountsView() {
           totalCount={accounts.length}
           onRevealAll={handleRevealAll}
         >
-          <div className="bg-accent text-white px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 h-full flex flex-col justify-between min-w-0">
-            <div className="text-[11px] sm:text-xs font-medium text-white/85 flex items-center justify-between gap-1.5">
-              <span className="truncate">总资产 ({displayCurrency})</span>
+          <div className="bg-accent text-white px-4 py-4 sm:px-6 sm:py-5 flex flex-col justify-between min-h-[116px] sm:min-h-[132px]">
+            <div className="text-xs font-medium text-white/85 flex items-center justify-between gap-2">
+              <span className="truncate">总资产折合 ({displayCurrency})</span>
               <button
                 type="button"
                 data-no-peel="true"
                 onClick={handleCoverAll}
-                className="pressable shrink-0 px-2 py-0.5 rounded-full bg-black/22 hover:bg-black/34 border border-white/25 text-[10.5px] sm:text-[11px] font-semibold text-white inline-flex items-center gap-1 transition cursor-pointer"
+                className="pressable shrink-0 px-2.5 py-0.5 rounded-full bg-black/22 hover:bg-black/34 border border-white/25 text-[11px] font-semibold text-white inline-flex items-center gap-1 transition cursor-pointer"
                 title="一键重新贴膜隐藏全部余额"
               >
                 <PeelCornerIcon className="w-3 h-3" />
@@ -174,42 +169,58 @@ export function AccountsView() {
               </button>
             </div>
 
-            <div className="mt-2 min-w-0">
-              <div className="text-base sm:text-2xl lg:text-[28px] font-bold tabular-nums leading-tight whitespace-nowrap truncate">
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 min-w-0">
+              <div className="text-2xl sm:text-3xl font-bold tabular-nums leading-tight whitespace-nowrap">
                 {fmtCents(totalNetWorthDisplayCents, displayCurrency, { masked: false })}
               </div>
-            </div>
-
-            <div className="hidden sm:block text-[11px] text-white/80 mt-2 tabular-nums truncate">
-              {fxPreviewText}
+              <div className="text-[11px] text-white/80 tabular-nums truncate">
+                {fxPreviewText}
+              </div>
             </div>
           </div>
         </PeelFilmKpiCell>
 
-        <div className="px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 flex flex-col justify-between min-w-0">
-          <div className="text-[11px] sm:text-xs font-medium text-sub truncate">账户数量</div>
-          <div className="text-lg sm:text-2xl font-bold tabular-nums text-main mt-1.5 whitespace-nowrap">
-            {accounts.length} <span className="text-xs sm:text-sm font-normal text-sub">个</span>
+        <div className="grid grid-cols-3 divide-x divide-hairline border-t border-hairline">
+          <div className="px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 flex flex-col justify-between min-w-0">
+            <div className="text-[11px] sm:text-xs font-medium text-sub truncate">账户数量</div>
+            <div className="text-lg sm:text-2xl font-bold tabular-nums text-main mt-1.5 whitespace-nowrap">
+              {accounts.length} <span className="text-xs sm:text-sm font-normal text-sub">个</span>
+            </div>
+            <div className="text-[11px] sm:text-xs text-dim mt-2 truncate">
+              {displayCurrency} {nativeCount} · 其他 {foreignCount}
+            </div>
           </div>
-          <div className="text-[11px] sm:text-xs text-dim mt-2 truncate">
-            {displayCurrency} {nativeCount} · 其他 {foreignCount}
-          </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => openEntryModal('manual', 'transfer')}
-          className="text-left px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 hover:bg-[var(--hover-bg)] transition flex flex-col justify-between cursor-pointer min-w-0"
-        >
-          <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1">
-            <span className="truncate">内部转账</span>
-            <ArrowLeftRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent shrink-0" />
-          </div>
-          <div className="font-serif-display text-sm sm:text-xl font-semibold text-main mt-1.5 truncate">
-            账户间划转
-          </div>
-          <div className="text-[11px] sm:text-xs text-dim mt-2 truncate">跨币种折算</div>
-        </button>
+          <button
+            type="button"
+            onClick={() => setAddAccountOpen(true)}
+            className="text-left px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 hover:bg-[var(--hover-bg)] transition flex flex-col justify-between cursor-pointer min-w-0"
+          >
+            <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1">
+              <span className="truncate">新增账户</span>
+              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent shrink-0" />
+            </div>
+            <div className="font-serif-display text-sm sm:text-xl font-semibold text-main mt-1.5 truncate">
+              添加新账户
+            </div>
+            <div className="text-[11px] sm:text-xs text-dim mt-2 truncate">银行卡 / 钱包</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openEntryModal('manual', 'transfer')}
+            className="text-left px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 hover:bg-[var(--hover-bg)] transition flex flex-col justify-between cursor-pointer min-w-0"
+          >
+            <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1">
+              <span className="truncate">内部转账</span>
+              <ArrowLeftRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent shrink-0" />
+            </div>
+            <div className="font-serif-display text-sm sm:text-xl font-semibold text-main mt-1.5 truncate">
+              账户间划转
+            </div>
+            <div className="text-[11px] sm:text-xs text-dim mt-2 truncate">跨币种折算</div>
+          </button>
+        </div>
       </div>
 
       {accounts.length === 0 ? (

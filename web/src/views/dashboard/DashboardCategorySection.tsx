@@ -128,8 +128,8 @@ export function DashboardCategorySection({
 
   return (
     <div className="w-full border-t border-hairline pt-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 min-w-0">
           <h2 className="font-serif-display text-xl font-semibold text-main shrink-0">
             {categoryTab === 'composition' ? '分类构成' : '分类明细'}
           </h2>
@@ -138,7 +138,7 @@ export function DashboardCategorySection({
           </span>
         </div>
 
-        <div className="segmented-track inline-flex text-xs font-medium shrink-0">
+        <div className="segmented-track inline-flex text-xs font-medium shrink-0 ml-auto">
           <button
             type="button"
             onClick={() => setCategoryTab('composition')}

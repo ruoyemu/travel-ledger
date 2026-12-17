@@ -35,7 +35,7 @@ export function PeelFilmKpiCell({
     handlePointerDown,
     handlePointerMove,
     handlePointerEnd,
-  } = useFreePeelGesture(covered, 0, onRevealAll, { compact: true });
+  } = useFreePeelGesture(covered, 0, onRevealAll);
 
   const showFilm = covered || animatingOut;
   const filmBg = `linear-gradient(135deg, color-mix(in srgb, ${accentColor} 14%, #fcf9f5) 0%, color-mix(in srgb, ${accentColor} 22%, #f4ede5) 100%)`;
@@ -62,7 +62,7 @@ export function PeelFilmKpiCell({
               background: filmBg,
               clipPath: geometry.active ? geometry.stuckClipCss : undefined,
             }}
-            className="absolute inset-0 px-3 py-3.5 sm:px-5 sm:py-4 md:px-6 md:py-5 flex flex-col justify-between overflow-hidden"
+            className="absolute inset-0 px-4 py-4 sm:px-6 sm:py-5 flex flex-col justify-between overflow-hidden"
           >
             <div
               aria-hidden="true"
@@ -70,28 +70,27 @@ export function PeelFilmKpiCell({
               className="peel-film-sheen pointer-events-none absolute inset-0"
             />
 
-            <div className="relative z-10 flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold" style={{ color: inkColor }}>
-              <span className="truncate inline-flex items-center gap-1">
+            <div className="relative z-10 flex items-center justify-between gap-2 text-xs font-semibold pr-6" style={{ color: inkColor }}>
+              <span className="truncate inline-flex items-center gap-1.5">
                 <span>总资产折合</span>
-                <PeelCornerIcon className="w-3 h-3 opacity-75 shrink-0" />
+                <PeelCornerIcon className="w-3.5 h-3.5 opacity-75 shrink-0" />
               </span>
-              <span className="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded-full bg-white/70 tabular-nums shrink-0">
-                {revealedCount}/{totalCount}
+              <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-white/75 tabular-nums shrink-0">
+                已撕开 {revealedCount}/{totalCount}
               </span>
             </div>
 
-            <div className="relative z-10 my-1.5 pr-3">
+            <div className="relative z-10 mt-2 flex items-center justify-between gap-3 pr-8">
               <div
                 style={{ background: pillBg, borderColor: pillBorder, color: inkColor }}
-                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded-[10px] border text-[10.5px] sm:text-xs font-semibold whitespace-nowrap max-w-full"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[12px] border text-xs font-semibold whitespace-nowrap"
               >
-                <PeelCornerIcon className="w-3 h-3 shrink-0" />
-                <span className="truncate">滑动撕膜</span>
+                <PeelCornerIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>左右滑动或拉提手撕膜</span>
               </div>
-            </div>
-
-            <div className="relative z-10 hidden sm:block text-[11px] opacity-70 truncate" style={{ color: inkColor }}>
-              任意方向皆可撕开
+              <span className="hidden sm:inline text-[11px] opacity-70 truncate" style={{ color: inkColor }}>
+                任意方向皆可撕开
+              </span>
             </div>
           </div>
 

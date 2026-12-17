@@ -14,7 +14,12 @@ export function DashboardKpiCard({
   budgetPct,
   budgetLeft,
   monthExpenseForBudget,
+  monthlyBudgetCents,
   dailyAllowanceCents,
+  budgetExpanded,
+  budgetInput,
+  setBudgetInput,
+  onSaveBudget,
   fmtDisp,
   onToggleBudget,
 }: {
@@ -31,7 +36,12 @@ export function DashboardKpiCard({
   budgetPct: number;
   budgetLeft: number;
   monthExpenseForBudget: number;
+  monthlyBudgetCents: number;
   dailyAllowanceCents: number;
+  budgetExpanded: boolean;
+  budgetInput: string;
+  setBudgetInput: (v: string) => void;
+  onSaveBudget: () => void;
   fmtDisp: (cnyCents: number) => string;
   onToggleBudget: () => void;
 }) {
@@ -117,6 +127,31 @@ export function DashboardKpiCard({
           </div>
         </div>
       </div>
+
+      {budgetExpanded && (
+        <div className="border-t border-hairline px-4 py-3 sm:px-5 bg-[var(--surface-subtle)]/55 flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-xs text-sub tabular-nums">
+            当前月度总预算：{fmtDisp(monthlyBudgetCents)}
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              step="100"
+              value={budgetInput}
+              onChange={(e) => setBudgetInput(e.target.value)}
+              className="input-surface w-32 px-2.5 py-1.5 rounded-[9px] text-xs tabular-nums"
+              placeholder="输入预算金额"
+            />
+            <button
+              type="button"
+              onClick={onSaveBudget}
+              className="px-3 py-1.5 rounded-[9px] btn-accent text-xs font-medium shrink-0 cursor-pointer"
+            >
+              保存预算
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

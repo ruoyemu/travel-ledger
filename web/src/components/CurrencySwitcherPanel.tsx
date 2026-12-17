@@ -10,10 +10,12 @@ export function CurrencySwitcherButton({
   open,
   onToggle,
   compact = false,
+  className = '',
 }: {
   open: boolean;
   onToggle: () => void;
   compact?: boolean;
+  className?: string;
 }) {
   const { displayCurrency } = useApp();
 
@@ -21,11 +23,11 @@ export function CurrencySwitcherButton({
     <button
       type="button"
       onClick={onToggle}
-      className={`pressable px-3 ${compact ? 'h-9 rounded-[10px]' : 'h-10 rounded-[11px]'} text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+      className={`pressable px-3 ${compact ? 'h-9 rounded-[10px]' : 'h-10 rounded-[11px]'} text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
         open
           ? 'bg-accent-soft border border-[var(--accent)] text-accent'
           : 'btn-secondary text-main'
-      }`}
+      } ${className}`}
       title="切换全局记账与行程显示货币 / 调整汇率"
     >
       <Globe className="w-3.5 h-3.5 text-accent shrink-0" />

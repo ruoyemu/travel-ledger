@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { useMobileBackNavigation } from './hooks/useMobileBackNavigation';
 import { SidebarAndNav } from './components/Sidebar';
 import { EntryModal } from './components/EntryModal';
 import { AccountModals } from './components/AccountModal';
@@ -16,6 +17,7 @@ import { SettingsView } from './views/SettingsView';
 
 function AppShell() {
   const { currentView } = useApp();
+  useMobileBackNavigation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 1024
   );
@@ -39,7 +41,7 @@ function AppShell() {
           sidebarCollapsed ? 'desk:pl-[72px]' : 'desk:pl-[232px]'
         }`}
       >
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 pt-4 desk:pt-8 space-y-5">
+        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 desk:pt-8 space-y-5">
           {currentView === 'dashboard' && <DashboardView />}
           {currentView === 'transactions' && <TransactionsView />}
           {currentView === 'accounts' && <AccountsView />}

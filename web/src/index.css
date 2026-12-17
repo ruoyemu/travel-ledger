@@ -38,6 +38,13 @@
   --shadow-raised: 0 18px 46px rgba(45, 38, 30, 0.11);
   --radius-card: 18px;
   --radius-control: 11px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.capacitor-native {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
 }
 
 [data-theme="obsidian"] {

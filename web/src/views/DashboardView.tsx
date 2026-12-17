@@ -45,8 +45,8 @@ export function DashboardView() {
   const [calOpen, setCalOpen] = useState(false);
   const calAnchorRef = useRef<HTMLDivElement>(null);
   const [flowFocus, setFlowFocus] = useState<FlowFocus>('expense');
-  const [expandedRow, setExpandedRow] = useState<'budget' | 'health' | null>(null);
-  const [budgetEditing, setBudgetEditing] = useState(false);
+  const [budgetExpanded, setBudgetExpanded] = useState(false);
+  const [healthExpanded, setHealthExpanded] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
 
   const monthlyBudgetCents = settings?.monthlyBudgetCents || 800000;
@@ -188,13 +188,13 @@ export function DashboardView() {
     }
     if (isDemoMode) {
       setSettings((prev) => (prev ? { ...prev, monthlyBudgetCents: Math.round(val * 100) } : prev));
-      setBudgetEditing(false);
+      setBudgetExpanded(false);
       showToast('月度总预算已更新', 'success');
       return;
     }
     try {
       await api.updateSettings({ monthlyBudgetCents: Math.round(val * 100) });
-      setBudgetEditing(false);
+      setBudgetExpanded(false);
       await refreshAll();
       showToast('月度总预算已更新', 'success');
     } catch (err) {
@@ -207,7 +207,7 @@ export function DashboardView() {
       <TicketDeckCard />
 
       {/* Sticky Period & Flow Control Bar */}
-      <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] desk:top-3 z-20 glass-card rounded-[18px] p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col desk:flex-row desk:items-center desk:justify-between gap-2.5">
+      <div className="sticky top-[calc(3.25rem+var(--safe-top))] desk:top-3 z-20 glass-card rounded-[18px] p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col desk:flex-row desk:items-center desk:justify-between gap-2.5">
         <div ref={calAnchorRef} className="flex items-center justify-between desk:justify-start gap-2 relative">
           <button
             type="button"
@@ -290,23 +290,22 @@ export function DashboardView() {
         budgetPct={budgetPct}
         budgetLeft={budgetLeft}
         monthExpenseForBudget={monthExpenseForBudget}
-        dailyAllowanceCents={dailyAllowanceCents}
-        fmtDisp={fmtDisp}
-        onToggleBudget={() => setExpandedRow(expandedRow === 'budget' ? null : 'budget')}
-      />
-
-      <DashboardOverviewGrid
-        expandedRow={expandedRow}
-        setExpandedRow={setExpandedRow}
-        budgetPct={budgetPct}
-        budgetLeft={budgetLeft}
         monthlyBudgetCents={monthlyBudgetCents}
-        monthExpenseForBudget={monthExpenseForBudget}
-        budgetEditing={budgetEditing}
-        setBudgetEditing={setBudgetEditing}
+        dailyAllowanceCents={dailyAllowanceCents}
+        budgetExpanded={budgetExpanded}
         budgetInput={budgetInput}
         setBudgetInput={setBudgetInput}
         onSaveBudget={() => void handleSaveBudget()}
+        fmtDisp={fmtDisp}
+        onToggleBudget={() => {
+          setBudgetInput(String(monthlyBudgetCents / 100));
+          setBudgetExpanded((v) => !v);
+        }}
+      />
+
+      <DashboardOverviewGrid
+        healthExpanded={healthExpanded}
+        onToggleHealth={() => setHealthExpanded((v) => !v)}
         healthAlerts={healthAlerts}
         totalNetWorthDisplayCents={totalNetWorthDisplayCents}
         accountsCount={accounts.length}
@@ -318,7 +317,6 @@ export function DashboardView() {
         activePlansSum={activePlansSum}
         displayCurrency={displayCurrency}
         privacyMask={privacyMask}
-        fmtDisp={fmtDisp}
         setCurrentView={setCurrentView}
         openHealthCategory={openHealthCategory}
       />

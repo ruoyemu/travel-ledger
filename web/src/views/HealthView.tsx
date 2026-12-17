@@ -8,9 +8,46 @@ import {
   type UnifiedHealthEntry,
 } from '../components/TearableHealthTicket';
 import { useApp } from '../context/AppContext';
-import { daysBetweenIso, fmtCents, subscriptionMonthlyCents, todayIso } from '../utils/format';
+import { daysBetweenIso, subscriptionMonthlyCents, todayIso } from '../utils/format';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
 import { HealthTrashSection } from './HealthTrashSection';
+import type { LoanItem, PlannedExpenseItem, SubscriptionItem } from '../../../shared/types';
+
+function toUnifiedEntries(
+  plans: PlannedExpenseItem[],
+  subs: SubscriptionItem[],
+  loans: LoanItem[]
+): UnifiedHealthEntry[] {
+  return [
+    ...plans.map((p): UnifiedHealthEntry => ({
+      kind: 'plan',
+      id: p.id,
+      date: p.targetDate,
+      title: p.title,
+      color: HEALTH_ENTRY_COLORS.plan,
+      badge: '计划',
+      data: p,
+    })),
+    ...subs.map((s): UnifiedHealthEntry => ({
+      kind: 'sub',
+      id: s.id,
+      date: s.nextDate,
+      title: s.name,
+      color: HEALTH_ENTRY_COLORS.sub,
+      badge: '订阅',
+      data: s,
+    })),
+    ...loans.map((l): UnifiedHealthEntry => ({
+      kind: 'loan',
+      id: l.id,
+      date: l.date,
+      title: `${l.person} · ${l.direction === 'lend' ? '借出' : '借入'}`,
+      color: l.direction === 'lend' ? HEALTH_ENTRY_COLORS.lend : HEALTH_ENTRY_COLORS.borrow,
+      badge: l.direction === 'lend' ? '借出' : '借入',
+      data: l,
+    })),
+  ];
+}
 
 export function HealthView() {
   const {
@@ -65,75 +102,20 @@ export function HealthView() {
     .filter((l) => l.direction === 'borrow')
     .reduce((s, l) => s + convertToDisplay(l.amountCents, l.currency), 0);
 
-  const allEntries = useMemo<UnifiedHealthEntry[]>(() => {
-    const list: UnifiedHealthEntry[] = [
-      ...plannedExpenses.map((p): UnifiedHealthEntry => ({
-        kind: 'plan',
-        id: p.id,
-        date: p.targetDate,
-        title: p.title,
-        color: HEALTH_ENTRY_COLORS.plan,
-        badge: '计划',
-        data: p,
-      })),
-      ...subscriptions.map((s): UnifiedHealthEntry => ({
-        kind: 'sub',
-        id: s.id,
-        date: s.nextDate,
-        title: s.name,
-        color: HEALTH_ENTRY_COLORS.sub,
-        badge: '订阅',
-        data: s,
-      })),
-      ...loans.map((l): UnifiedHealthEntry => ({
-        kind: 'loan',
-        id: l.id,
-        date: l.date,
-        title: `${l.person} · ${l.direction === 'lend' ? '借出' : '借入'}`,
-        color: l.direction === 'lend' ? HEALTH_ENTRY_COLORS.lend : HEALTH_ENTRY_COLORS.borrow,
-        badge: l.direction === 'lend' ? '借出' : '借入',
-        data: l,
-      })),
-    ];
-    return list.sort((a, b) => a.date.localeCompare(b.date));
-  }, [plannedExpenses, subscriptions, loans]);
+  const allEntries = useMemo<UnifiedHealthEntry[]>(
+    () => toUnifiedEntries(plannedExpenses, subscriptions, loans).sort((a, b) => a.date.localeCompare(b.date)),
+    [plannedExpenses, subscriptions, loans]
+  );
 
   const visibleEntries = useMemo(
     () => (kindFilter === 'all' ? allEntries : allEntries.filter((e) => e.kind === kindFilter)),
     [allEntries, kindFilter]
   );
 
-  const allTrashed = useMemo<UnifiedHealthEntry[]>(() => {
-    return [
-      ...trashedPlans.map((p): UnifiedHealthEntry => ({
-        kind: 'plan',
-        id: p.id,
-        date: p.targetDate,
-        title: p.title,
-        color: HEALTH_ENTRY_COLORS.plan,
-        badge: '计划',
-        data: p,
-      })),
-      ...trashedSubscriptions.map((s): UnifiedHealthEntry => ({
-        kind: 'sub',
-        id: s.id,
-        date: s.nextDate,
-        title: s.name,
-        color: HEALTH_ENTRY_COLORS.sub,
-        badge: '订阅',
-        data: s,
-      })),
-      ...trashedLoans.map((l): UnifiedHealthEntry => ({
-        kind: 'loan',
-        id: l.id,
-        date: l.date,
-        title: `${l.person} · ${l.direction === 'lend' ? '借出' : '借入'}`,
-        color: l.direction === 'lend' ? HEALTH_ENTRY_COLORS.lend : HEALTH_ENTRY_COLORS.borrow,
-        badge: l.direction === 'lend' ? '借出' : '借入',
-        data: l,
-      })),
-    ];
-  }, [trashedPlans, trashedSubscriptions, trashedLoans]);
+  const allTrashed = useMemo<UnifiedHealthEntry[]>(
+    () => toUnifiedEntries(trashedPlans, trashedSubscriptions, trashedLoans),
+    [trashedPlans, trashedSubscriptions, trashedLoans]
+  );
 
   async function handleExecutePlan(id: string) {
     if (isDemoMode) {
@@ -330,53 +312,55 @@ export function HealthView() {
           行程与约定
         </h1>
 
-        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 min-w-0">
-          <CurrencySwitcherButton
-            open={currencyPanelOpen}
-            onToggle={() => setCurrencyPanelOpen((o) => !o)}
-            compact
-          />
-
-          <button
-            type="button"
-            onClick={() => setShowTrash((v) => !v)}
-            className={`pressable px-3 h-9 rounded-[10px] text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
-              showTrash ? 'bg-accent-soft border border-[var(--accent)] text-accent' : 'btn-secondary'
-            }`}
-          >
-            <Archive className="w-3.5 h-3.5" />
-            <span>{showTrash ? '返回事项' : '回收站'}</span>
-            {allTrashed.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-expense-soft text-expense text-[10px] font-semibold tabular-nums">
-                {allTrashed.length}
-              </span>
-            )}
-          </button>
+        <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            <CurrencySwitcherButton
+              open={currencyPanelOpen}
+              onToggle={() => setCurrencyPanelOpen((o) => !o)}
+              compact
+              className="w-full sm:w-auto"
+            />
+            <button
+              type="button"
+              onClick={() => setShowTrash((v) => !v)}
+              className={`pressable px-3 h-9 rounded-[10px] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                showTrash ? 'bg-accent-soft border border-[var(--accent)] text-accent' : 'btn-secondary'
+              }`}
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>{showTrash ? '返回事项' : '回收站'}</span>
+              {allTrashed.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-expense-soft text-expense text-[10px] font-semibold tabular-nums">
+                  {allTrashed.length}
+                </span>
+              )}
+            </button>
+          </div>
 
           {!showTrash && (
-            <>
+            <div className="grid grid-cols-3 sm:flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openPlanModal(today)}
-                className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" style={{ color: HEALTH_ENTRY_COLORS.plan }} /> 计划
               </button>
               <button
                 type="button"
                 onClick={() => openSubModal(today)}
-                className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" style={{ color: HEALTH_ENTRY_COLORS.sub }} /> 订阅
               </button>
               <button
                 type="button"
                 onClick={() => openLoanModal(today)}
-                className="pressable px-3.5 h-9 rounded-[10px] btn-accent text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="pressable px-3.5 h-9 rounded-[10px] btn-accent text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> 借款
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>

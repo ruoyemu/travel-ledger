@@ -85,23 +85,34 @@ export function SidebarAndNav({
   ];
 
   const mobileDockRef = useRef<HTMLElement | null>(null);
-  const dockSwipeRef = useRef<{ active: boolean; pointerId: number; startX: number; moved: boolean }>({
+  const dockSwipeRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    moved: boolean;
+    lastProgress: number;
+  }>({
     active: false,
     pointerId: -1,
     startX: 0,
     moved: false,
+    lastProgress: 0,
   });
   const suppressDockClickRef = useRef(false);
-  const [dockScrubIdx, setDockScrubIdx] = useState<number | null>(null);
+  const [dockScrubProgress, setDockScrubProgress] = useState<number | null>(null);
 
   const activePrimaryIdx = primaryNav.findIndex((item) => item.id === currentView);
-  const effectiveDockIdx = dockScrubIdx !== null ? dockScrubIdx : activePrimaryIdx;
+  const isScrubbingDock = dockScrubProgress !== null;
+  const pillProgress = isScrubbingDock ? dockScrubProgress : activePrimaryIdx;
+  const highlightedDockIdx = isScrubbingDock ? Math.round(dockScrubProgress) : activePrimaryIdx;
 
-  const pickDockIndexFromClientX = (clientX: number): number => {
+  const computeContinuousDockProgress = (clientX: number): number => {
     const rect = mobileDockRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return Math.max(0, activePrimaryIdx);
-    const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
-    return Math.min(primaryNav.length - 1, Math.floor(ratio * primaryNav.length));
+    if (!rect || rect.width <= 12) return Math.max(0, activePrimaryIdx);
+    const innerWidth = rect.width - 12;
+    const slotW = innerWidth / primaryNav.length;
+    const raw = (clientX - rect.left - 6 - slotW / 2) / slotW;
+    return Math.max(0, Math.min(primaryNav.length - 1, raw));
   };
 
   const handleDockPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
@@ -110,13 +121,14 @@ export function SidebarAndNav({
       pointerId: e.pointerId,
       startX: e.clientX,
       moved: false,
+      lastProgress: activePrimaryIdx >= 0 ? activePrimaryIdx : computeContinuousDockProgress(e.clientX),
     };
   };
 
   const handleDockPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const st = dockSwipeRef.current;
     if (!st.active || st.pointerId !== e.pointerId) return;
-    if (!st.moved && Math.abs(e.clientX - st.startX) < 10) return;
+    if (!st.moved && Math.abs(e.clientX - st.startX) < 6) return;
 
     if (!st.moved) {
       st.moved = true;
@@ -126,19 +138,16 @@ export function SidebarAndNav({
         // ignore
       }
     }
-    const nextIdx = pickDockIndexFromClientX(e.clientX);
-    setDockScrubIdx(nextIdx);
-    const target = primaryNav[nextIdx];
-    if (target && target.id !== currentView) {
-      setCurrentView(target.id);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
+    const nextProgress = computeContinuousDockProgress(e.clientX);
+    st.lastProgress = nextProgress;
+    setDockScrubProgress(nextProgress);
   };
 
   const handleDockPointerEnd = (e: ReactPointerEvent<HTMLElement>) => {
     const st = dockSwipeRef.current;
     if (!st.active || st.pointerId !== e.pointerId) return;
     const hadMoved = st.moved;
+    const finalProgress = st.lastProgress;
     st.active = false;
     st.moved = false;
     st.pointerId = -1;
@@ -149,8 +158,14 @@ export function SidebarAndNav({
     } catch {
       // ignore
     }
-    setDockScrubIdx(null);
+    setDockScrubProgress(null);
     if (hadMoved) {
+      const targetIdx = Math.max(0, Math.min(primaryNav.length - 1, Math.round(finalProgress)));
+      const target = primaryNav[targetIdx];
+      if (target && target.id !== currentView) {
+        setCurrentView(target.id);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
       suppressDockClickRef.current = true;
       window.setTimeout(() => {
         suppressDockClickRef.current = false;
@@ -298,21 +313,21 @@ export function SidebarAndNav({
       </aside>
 
       {/* ==================== MOBILE STICKY HEADER (< 680px) ==================== */}
-      <header className="desk:hidden sticky top-0 z-30 pt-[env(safe-area-inset-top)] glass-header-mobile">
-        <div className="h-16 px-4 flex items-center justify-between gap-3">
+      <header className="desk:hidden sticky top-0 z-30 pt-[var(--safe-top)] glass-header-mobile">
+        <div className="h-[52px] px-4 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
             className="flex items-center gap-2.5 min-w-0 text-left"
           >
             <div
-              className="w-[34px] h-[34px] rounded-[10px] text-[#f9ebd0] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/10"
+              className="w-[32px] h-[32px] rounded-[9px] text-[#f9ebd0] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/10"
               style={{ background: 'linear-gradient(140deg, #1d1a29 0%, #302847 100%)' }}
             >
-              <StarlightEmblem className="w-[19px] h-[19px]" />
+              <StarlightEmblem className="w-[18px] h-[18px]" />
             </div>
             <div className="min-w-0">
-              <div className="font-serif-display font-semibold text-[17px] text-main leading-tight truncate">旅费账簿</div>
+              <div className="font-serif-display font-semibold text-[16.5px] text-main leading-tight truncate">旅费账簿</div>
             </div>
           </button>
 
@@ -321,12 +336,12 @@ export function SidebarAndNav({
             <button
               type="button"
               onClick={() => handleNavClick('data-center')}
-              className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
+              className={`relative w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center ${
                 currentView === 'data-center' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
               }`}
               title="账簿档案室"
             >
-              <Archive className="w-[18px] h-[18px]" />
+              <Archive className="w-[17px] h-[17px]" />
               {healthAlerts.length > 0 && (
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
               )}
@@ -335,12 +350,12 @@ export function SidebarAndNav({
             <button
               type="button"
               onClick={() => handleNavClick('settings')}
-              className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
+              className={`relative w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center ${
                 currentView === 'settings' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
               }`}
               title="账簿整备与 AI/MCP 配置"
             >
-              <Settings className="w-[18px] h-[18px]" />
+              <Settings className="w-[17px] h-[17px]" />
               {mcpPendingActions.length > 0 && (
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
               )}
@@ -350,9 +365,9 @@ export function SidebarAndNav({
       </header>
 
       {/* ==================== MOBILE FLOATING FROSTED CAPSULE DOCK + AI SCAN + '+' ORB (< 680px) ==================== */}
-      <div className="desk:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none px-3 pb-[calc(14px+env(safe-area-inset-bottom))]">
+      <div className="desk:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none px-3 pb-[calc(10px+var(--safe-bottom))]">
         <div className="max-w-[460px] mx-auto flex items-center gap-2">
-          {/* Frosted Capsule Dock (4 Tabs, Supports Horizontal Thumb Swipe + Re-tap Scroll to Top) */}
+          {/* Frosted Capsule Dock (4 Tabs, Continuous Finger-Tracking Pill Scrub + Re-tap Scroll to Top) */}
           <nav
             ref={mobileDockRef}
             onPointerDown={handleDockPointerDown}
@@ -361,21 +376,25 @@ export function SidebarAndNav({
             onPointerCancel={handleDockPointerEnd}
             className="pointer-events-auto relative flex-1 min-w-0 floating-dock rounded-full p-1.5 grid grid-cols-4 gap-0.5 touch-none select-none"
           >
-            {/* Sliding Active Pill Indicator */}
-            {effectiveDockIdx >= 0 && (
+            {/* Continuous Sliding Active Pill Indicator */}
+            {pillProgress >= 0 && (
               <span
                 aria-hidden="true"
                 style={{
                   width: 'calc((100% - 12px) / 4)',
-                  transform: `translateX(${effectiveDockIdx * 100}%)`,
+                  transform: `translate3d(${pillProgress * 100}%, 0, 0)`,
+                  transition: isScrubbingDock
+                    ? 'none'
+                    : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  willChange: 'transform',
                 }}
-                className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-accent-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-transform duration-200 ease-out"
+                className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-accent-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
               />
             )}
 
             {primaryNav.map((item, idx) => {
               const Icon = item.icon;
-              const active = effectiveDockIdx === idx;
+              const active = highlightedDockIdx === idx;
               return (
                 <button
                   key={item.id}
