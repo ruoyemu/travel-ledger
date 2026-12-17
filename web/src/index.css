@@ -1,0 +1,629 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Noto Serif SC", "STSong", "Songti SC", Georgia, serif;
+  --font-mono: "Inter", "JetBrains Mono", ui-sans-serif, system-ui, sans-serif;
+  --breakpoint-desk: 680px;
+}
+
+/* Default theme: Warm Editorial Paper (inspired by SMB warm-paper) */
+:root {
+  --bg-base: #f3efe7;
+  --bg-gradient: radial-gradient(circle at 12% 10%, rgba(184, 92, 59, 0.055), transparent 36%),
+                 radial-gradient(circle at 88% 15%, rgba(62, 128, 102, 0.045), transparent 38%);
+  --card-rgb: 254, 252, 247;
+  --card-alpha: 0.96;
+  --card-border: #dcd4c6;
+  --hairline: #e4ddd1;
+  --glass-blur: 14px;
+  --text-primary: #282622;
+  --text-secondary: #68635b;
+  --text-muted: #8c867c;
+  --accent: #b85c3b;
+  --accent-2: #984b31;
+  --accent-soft: rgba(184, 92, 59, 0.11);
+  --accent-glow: rgba(184, 92, 59, 0.24);
+  --expense: #c86649;
+  --expense-soft: #f5e4de;
+  --income: #3e8066;
+  --income-soft: #e5efe9;
+  --warning: #b87a2b;
+  --input-bg: #f7f2e8;
+  --surface-subtle: #f7f2e8;
+  --hover-bg: rgba(40, 38, 34, 0.04);
+  --sidebar-rgb: 247, 242, 232;
+  --sidebar-alpha: 0.95;
+  --shadow-card: 0 12px 32px rgba(54, 46, 36, 0.06);
+  --shadow-raised: 0 18px 46px rgba(45, 38, 30, 0.11);
+  --radius-card: 18px;
+  --radius-control: 11px;
+}
+
+[data-theme="obsidian"] {
+  --bg-base: #1b1c1a;
+  --bg-gradient: radial-gradient(circle at 15% 12%, rgba(223, 129, 100, 0.08), transparent 40%),
+                 radial-gradient(circle at 85% 18%, rgba(121, 182, 155, 0.07), transparent 42%);
+  --card-rgb: 36, 37, 33;
+  --card-alpha: 0.95;
+  --card-border: #3a3b36;
+  --hairline: #343530;
+  --text-primary: #e9e4d9;
+  --text-secondary: #b5b0a6;
+  --text-muted: #878279;
+  --accent: #d47a5b;
+  --accent-2: #b85c3b;
+  --accent-soft: rgba(212, 122, 91, 0.16);
+  --accent-glow: rgba(212, 122, 91, 0.28);
+  --expense: #df8164;
+  --expense-soft: rgba(223, 129, 100, 0.16);
+  --income: #79b69b;
+  --income-soft: rgba(121, 182, 155, 0.15);
+  --warning: #e0aa53;
+  --input-bg: #2c2d28;
+  --surface-subtle: #2c2d28;
+  --hover-bg: rgba(255, 255, 255, 0.055);
+  --sidebar-rgb: 32, 33, 30;
+  --sidebar-alpha: 0.96;
+  --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.24);
+  --shadow-raised: 0 20px 56px rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="latte"] {
+  --bg-base: #f4f7fb;
+  --bg-gradient: radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.09), transparent 36%),
+                 radial-gradient(circle at 88% 15%, rgba(99, 102, 241, 0.08), transparent 38%);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.94;
+  --card-border: rgba(148, 163, 184, 0.26);
+  --hairline: rgba(148, 163, 184, 0.2);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --accent: #0f9b6e;
+  --accent-2: #0d7f5b;
+  --accent-soft: rgba(15, 155, 110, 0.11);
+  --accent-glow: rgba(15, 155, 110, 0.26);
+  --expense: #e11d48;
+  --expense-soft: rgba(225, 29, 72, 0.1);
+  --income: #059669;
+  --income-soft: rgba(5, 150, 105, 0.1);
+  --warning: #d97706;
+  --input-bg: #f1f5f9;
+  --surface-subtle: #f1f5f9;
+  --hover-bg: rgba(15, 23, 42, 0.045);
+  --sidebar-rgb: 248, 250, 252;
+  --sidebar-alpha: 0.94;
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.055);
+  --shadow-raised: 0 18px 46px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="aurora"] {
+  --bg-base: #0d111f;
+  --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 38%, #0f3443 72%, #0c4a6e 100%);
+  --card-rgb: 20, 27, 48;
+  --card-alpha: 0.72;
+  --card-border: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.11);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-2: #0ea5e9;
+  --accent-soft: rgba(56, 189, 248, 0.15);
+  --accent-glow: rgba(56, 189, 248, 0.34);
+  --expense: #fb7185;
+  --expense-soft: rgba(251, 113, 133, 0.14);
+  --income: #34d399;
+  --income-soft: rgba(52, 211, 153, 0.14);
+  --warning: #fcd34d;
+  --input-bg: rgba(30, 41, 72, 0.72);
+  --surface-subtle: rgba(30, 41, 72, 0.72);
+  --hover-bg: rgba(255, 255, 255, 0.07);
+  --sidebar-rgb: 15, 23, 42;
+  --sidebar-alpha: 0.78;
+  --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.26);
+  --shadow-raised: 0 22px 54px rgba(0, 0, 0, 0.38);
+}
+
+[data-theme="sakura"] {
+  --bg-base: #faf2f5;
+  --bg-gradient: linear-gradient(135deg, #fff5f7 0%, #fce8f0 50%, #f3ecfc 100%);
+  --card-rgb: 255, 253, 254;
+  --card-alpha: 0.9;
+  --card-border: rgba(219, 148, 178, 0.3);
+  --hairline: rgba(219, 148, 178, 0.22);
+  --text-primary: #35192e;
+  --text-secondary: #6e4565;
+  --text-muted: #9f7997;
+  --accent: #c9527e;
+  --accent-2: #a93f67;
+  --accent-soft: rgba(201, 82, 126, 0.12);
+  --accent-glow: rgba(201, 82, 126, 0.26);
+  --expense: #d14768;
+  --expense-soft: rgba(209, 71, 104, 0.11);
+  --income: #368068;
+  --income-soft: rgba(54, 128, 104, 0.11);
+  --warning: #c8802a;
+  --input-bg: rgba(252, 240, 246, 0.9);
+  --surface-subtle: rgba(252, 240, 246, 0.9);
+  --hover-bg: rgba(201, 82, 126, 0.06);
+  --sidebar-rgb: 254, 247, 250;
+  --sidebar-alpha: 0.92;
+  --shadow-card: 0 12px 30px rgba(130, 56, 92, 0.07);
+  --shadow-raised: 0 18px 46px rgba(130, 56, 92, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-serif-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+#app-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-color: var(--bg-base);
+  background-image: var(--bg-gradient);
+  background-size: cover;
+  background-position: center;
+  transition: background-image 0.35s ease, filter 0.3s ease;
+}
+
+#app-wallpaper-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+/* Editorial Content Card + Design 2.0 Specular Depth */
+.glass-card {
+  background: rgba(var(--card-rgb), var(--card-alpha));
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--card-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    var(--shadow-card);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+[data-theme="obsidian"] .glass-card,
+[data-theme="aurora"] .glass-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--shadow-card);
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    var(--shadow-raised);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--card-border));
+}
+
+/* Floating Frosted Capsule Mobile Dock */
+.floating-dock {
+  background: rgba(var(--card-rgb), 0.84);
+  backdrop-filter: blur(26px) saturate(1.65);
+  -webkit-backdrop-filter: blur(26px) saturate(1.65);
+  border: 1px solid color-mix(in srgb, var(--card-border) 85%, rgba(255, 255, 255, 0.6));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 14px 36px rgba(40, 34, 26, 0.16),
+    0 2px 8px rgba(40, 34, 26, 0.08);
+}
+
+[data-theme="obsidian"] .floating-dock,
+[data-theme="aurora"] .floating-dock {
+  background: rgba(var(--card-rgb), 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+/* Diagonal-Hatched Remaining Budget Track (Design 2.0 Signature) */
+.budget-hatched-track {
+  background-color: var(--surface-subtle);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0px,
+    transparent 6px,
+    color-mix(in srgb, var(--card-border) 52%, transparent) 6px,
+    color-mix(in srgb, var(--card-border) 52%, transparent) 10px
+  );
+}
+
+/* Physical Ticket-Stub Side Notches */
+.ticket-stub {
+  box-shadow:
+    0 14px 32px rgba(34, 28, 22, 0.14),
+    0 2px 6px rgba(34, 28, 22, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease,
+    box-shadow 0.32s ease;
+}
+
+.ticket-notch-l,
+.ticket-notch-r {
+  position: absolute;
+  top: 56%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.ticket-notch-l { left: -8px; }
+.ticket-notch-r { right: -8px; }
+
+/* Paper-Receipt Sawtooth Zigzag Edge (Entry Modal) */
+.receipt-sawtooth {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  overflow: hidden;
+  line-height: 0;
+}
+
+/* Apple Wallet Card Sheen & Spring Stacking */
+.wallet-card {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 16px 36px rgba(20, 18, 15, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.38);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    filter 0.25s ease;
+}
+.wallet-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.26), transparent 44%),
+              linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.12) 100%);
+  pointer-events: none;
+}
+
+/* Tactile Press & Micro-Spring Transitions */
+.pressable {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Staggered Entrance Keyframes */
+@keyframes springPop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.spring-enter {
+  animation: springPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Ambient Header Glow Transition */
+.ambient-glow {
+  transition: background 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-sidebar {
+  background: rgba(var(--sidebar-rgb), var(--sidebar-alpha));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-right: 1px solid var(--card-border);
+}
+
+.glass-nav-mobile {
+  background: rgba(var(--card-rgb), 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--card-border);
+  box-shadow: var(--shadow-raised);
+}
+
+.glass-header-mobile {
+  background: color-mix(in srgb, var(--bg-base) 90%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--card-border);
+}
+
+.glass-modal {
+  background: rgba(var(--card-rgb), 0.98);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-raised);
+}
+
+.text-main { color: var(--text-primary); }
+.text-sub { color: var(--text-secondary); }
+.text-dim { color: var(--text-muted); }
+.text-accent { color: var(--accent); }
+.text-income { color: var(--income); }
+.text-expense { color: var(--expense); }
+.bg-accent { background-color: var(--accent); }
+.bg-accent-soft { background-color: var(--accent-soft); }
+.bg-expense-soft { background-color: var(--expense-soft); }
+.bg-income-soft { background-color: var(--income-soft); }
+.bg-subtle { background-color: var(--surface-subtle); }
+.border-line { border-color: var(--card-border); }
+.border-hairline { border-color: var(--hairline); }
+.divide-hairline > :not([hidden]) ~ :not([hidden]) { border-color: var(--hairline); }
+
+.input-surface {
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+}
+select.input-surface {
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.4;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23706b63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 14px 14px;
+}
+.input-surface:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.segmented-track {
+  background: var(--surface-subtle);
+  border: 1px solid var(--hairline);
+  padding: 3px;
+  border-radius: 13px;
+}
+
+.segmented-pill {
+  border-radius: 9px;
+  color: var(--text-secondary);
+  transition: all 0.18s ease;
+}
+.segmented-pill:hover {
+  color: var(--text-primary);
+}
+.segmented-pill.active {
+  background: rgba(var(--card-rgb), 1);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(40, 38, 34, 0.08);
+}
+.segmented-pill.active-solid {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.nav-item {
+  position: relative;
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+  transition: all 0.18s ease;
+}
+.nav-item:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+.nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 22px;
+  border-radius: 0 999px 999px 0;
+  background: var(--accent);
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 8px 20px var(--accent-glow);
+  transition: all 0.18s ease;
+}
+.btn-accent:hover {
+  background: var(--accent-2);
+  transform: translateY(-1px);
+}
+.btn-accent:active {
+  transform: translateY(0);
+}
+
+.btn-secondary {
+  background: rgba(var(--card-rgb), 0.96);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  transition: all 0.18s ease;
+}
+.btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(140, 134, 124, 0.35); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(140, 134, 124, 0.55); }
+
+@keyframes scanLaser {
+  0% { top: 4%; opacity: 0.4; }
+  50% { top: 92%; opacity: 1; }
+  100% { top: 4%; opacity: 0.4; }
+}
+.scan-laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--income), transparent);
+  box-shadow: 0 0 18px 4px var(--accent-glow);
+  animation: scanLaser 1.6s ease-in-out infinite;
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-enter { animation: fadeSlideUp 0.22s ease-out; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@keyframes waxSpark {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.95; }
+  100% { transform: translate(var(--sx, 0px), var(--sy, -24px)) scale(0.15); opacity: 0; }
+}
+.wax-spark {
+  animation: waxSpark 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes stampSlam {
+  0% { transform: translateY(-50%) scale(1.9) rotate(-18deg); opacity: 0; }
+  60% { transform: translateY(-50%) scale(0.92) rotate(-10deg); opacity: 0.96; }
+  100% { transform: translateY(-50%) scale(1) rotate(-12deg); opacity: 0.9; }
+}
+.stamp-slam {
+  animation: stampSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* =====================================================================
+   Anime Collectible Ticket Stub (Matte Print Style, App Theme Palette)
+   ===================================================================== */
+.laser-ticket-surface {
+  --laser-main-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 3.5%, rgb(var(--card-rgb)));
+  --laser-stub-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 7%, rgb(var(--card-rgb)));
+  background-color: var(--laser-main-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 5px 16px -4px rgba(45, 38, 30, 0.08),
+    0 1.5px 4px rgba(40, 34, 26, 0.04);
+}
+
+.laser-ticket-stub-surface {
+  background-color: var(--laser-stub-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 16px -4px rgba(45, 38, 30, 0.1);
+}
+
+[data-theme="obsidian"] .laser-ticket-surface,
+[data-theme="aurora"] .laser-ticket-surface {
+  --laser-main-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 8%, rgb(var(--card-rgb)));
+  --laser-stub-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 13%, rgb(var(--card-rgb)));
+  background-color: var(--laser-main-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 22px -4px rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="obsidian"] .laser-ticket-stub-surface,
+[data-theme="aurora"] .laser-ticket-stub-surface {
+  background-color: var(--laser-stub-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 22px -4px rgba(0, 0, 0, 0.38);
+}
+
+/* Subtle Halftone Dot Grid (tinted strictly by each ticket's own accent color) */
+.laser-halftone {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ticket-accent, var(--accent)) 22%, transparent) 1px,
+    transparent 1.1px
+  );
+  background-size: 9px 9px;
+  mask-image: linear-gradient(120deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.06) 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(120deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.06) 62%, transparent 100%);
+}
+
+/* Slanted Diagonal Accent Stripe (Anime Ticket Signature) */
+.ba-stripe-bar {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.34) 0px,
+    rgba(255, 255, 255, 0.34) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+/* =====================================================================
+   Whole-Card Peel-Off Protective Film (滑动撕膜防偷窥)
+   ===================================================================== */
+.peel-film-sheen {
+  background-image: linear-gradient(
+    118deg,
+    transparent 10%,
+    rgba(255, 255, 255, 0.48) 22%,
+    rgba(255, 255, 255, 0.14) 30%,
+    transparent 40%,
+    transparent 58%,
+    rgba(255, 255, 255, 0.36) 69%,
+    rgba(255, 255, 255, 0.1) 77%,
+    transparent 88%
+  );
+  background-size: 160% 100%;
+}
+
+.peel-film-curl {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.72) 52%,
+    rgba(255, 255, 255, 0.94) 84%,
+    rgba(220, 228, 240, 0.96) 100%
+  );
+  box-shadow:
+    -6px 0 18px rgba(15, 23, 42, 0.14),
+    8px 0 22px rgba(15, 23, 42, 0.24),
+    inset 1px 0 0 rgba(255, 255, 255, 0.85);
+}

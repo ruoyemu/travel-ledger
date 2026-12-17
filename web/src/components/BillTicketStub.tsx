@@ -1,0 +1,327 @@
+import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import type { AccountItem, CategoryItem, TransactionItem } from '../../../shared/types';
+import { fmtCents } from '../utils/format';
+import { DynamicIcon } from '../utils/icons';
+import {
+  HaloWatermark,
+  LaserBarcode,
+  LaserSawtoothEdge,
+  TicketPaperTexture,
+} from './LaserTicketDecor';
+
+const BILL_DISCARD_THRESHOLD_PX = 54;
+const BILL_DISCARD_MAX_PX = 100;
+
+interface BillTicketStubProps {
+  tx: TransactionItem;
+  category?: CategoryItem;
+  account?: AccountItem;
+  toAccount?: AccountItem;
+  masked: boolean;
+  compact?: boolean;
+  onClick?: () => void;
+  onDiscard?: () => void;
+  actions?: ReactNode;
+}
+
+export function BillTicketStub({
+  tx,
+  category,
+  account,
+  toAccount,
+  masked,
+  compact = false,
+  onClick,
+  onDiscard,
+  actions,
+}: BillTicketStubProps) {
+  const [discardDrag, setDiscardDrag] = useState(0);
+  const [discarding, setDiscarding] = useState(false);
+  const dragRef = useRef<{ active: boolean; moved: boolean; pointerId: number; startY: number; curY: number }>({
+    active: false,
+    moved: false,
+    pointerId: -1,
+    startY: 0,
+    curY: 0,
+  });
+  const suppressClickRef = useRef(false);
+
+  const canDiscard = Boolean(onDiscard);
+  const discardProgress = Math.min(1, discardDrag / BILL_DISCARD_THRESHOLD_PX);
+  const readyToDiscard = discarding && discardDrag >= BILL_DISCARD_THRESHOLD_PX;
+
+  const accentColor =
+    tx.type === 'transfer' ? '#6366f1' : category?.color || '#b85c3b';
+  const borderCol = `color-mix(in srgb, ${accentColor} 34%, var(--card-border))`;
+  const stubBorderCol = readyToDiscard ? '#c53030' : borderCol;
+
+  const title =
+    tx.note ||
+    (tx.type === 'transfer'
+      ? `${account?.name || '账户'} → ${toAccount?.name || '账户'}`
+      : category?.name || '账单');
+
+  const subtitle =
+    tx.type === 'transfer'
+      ? `${account?.name || ''} → ${toAccount?.name || ''}`
+      : compact
+        ? `${tx.date} · ${account?.name || '账户'}`
+        : `${category?.name || '其他'} · ${account?.name || ''}${tx.currency !== 'CNY' ? ` · 汇率 ${tx.fxRateToBase}` : ''}`;
+
+  const amountClass =
+    tx.type === 'income' || tx.isRefund
+      ? 'text-income'
+      : tx.type === 'transfer'
+        ? 'text-sub'
+        : 'text-expense';
+
+  const amountSign = tx.type === 'income' || tx.isRefund ? '+' : tx.type === 'expense' ? '-' : '';
+  const typeTag =
+    tx.type === 'income'
+      ? 'INCOME'
+      : tx.type === 'transfer'
+        ? 'TRANSFER'
+        : 'EXPENSE';
+
+  const wrapperStyle = {
+    '--ticket-accent': accentColor,
+  } as CSSProperties;
+
+  const handleStubPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!canDiscard) return;
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      active: true,
+      moved: false,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      curY: 0,
+    };
+    setDiscarding(false);
+    setDiscardDrag(0);
+  };
+
+  const handleStubPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+    const upDist = Math.max(0, Math.min(BILL_DISCARD_MAX_PX, state.startY - e.clientY));
+    if (upDist >= 6) {
+      state.moved = true;
+      setDiscarding(true);
+    }
+    state.curY = upDist;
+    if (state.moved) setDiscardDrag(upDist);
+  };
+
+  const handleStubPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+    const finalDist = state.curY;
+    const hadMoved = state.moved;
+    state.active = false;
+    state.moved = false;
+    state.pointerId = -1;
+    state.curY = 0;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore if already released
+    }
+    setDiscarding(false);
+    setDiscardDrag(0);
+    if (hadMoved) {
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    }
+    if (finalDist >= BILL_DISCARD_THRESHOLD_PX && onDiscard) {
+      onDiscard();
+    }
+  };
+
+  const stubStyle: CSSProperties = {
+    borderColor: stubBorderCol,
+    ...(discarding && discardDrag > 0
+      ? {
+          transform: `translateX(${(discardProgress * 8).toFixed(1)}px) translateY(${(-discardDrag).toFixed(1)}px) rotate(${(1.45 - discardProgress * 11).toFixed(2)}deg) scale(${(1 - discardProgress * 0.08).toFixed(3)})`,
+          opacity: Math.max(0.42, 1 - discardProgress * 0.45),
+        }
+      : {}),
+  };
+
+  return (
+    <div
+      onClick={() => {
+        if (suppressClickRef.current) return;
+        onClick?.();
+      }}
+      style={wrapperStyle}
+      className={`group relative flex items-stretch ${discarding ? 'z-30' : 'z-0'} ${compact ? 'gap-4' : 'gap-4 sm:gap-5'} py-0.5 ${
+        onClick ? 'cursor-pointer' : ''
+      }`}
+    >
+      {/* ==================== LEFT MAIN TICKET BODY (TORN RIGHT EDGE) ==================== */}
+      <div
+        style={{
+          borderColor: borderCol,
+          opacity: discarding && discardDrag > 0 ? Math.max(0.68, 1 - discardProgress * 0.28) : undefined,
+        }}
+        className="laser-ticket-surface relative flex-1 min-w-0 rounded-l-[14px] border border-r-0 flex items-stretch transition-transform duration-200 -rotate-[0.35deg] group-hover:-translate-y-0.5"
+      >
+        {/* Subtle Halftone Paper Texture */}
+        <TicketPaperTexture />
+
+        {/* Anime Halo Geometric Watermark (softened so it stays behind text cleanly) */}
+        <HaloWatermark
+          color={accentColor}
+          className={`absolute right-3 top-1/2 -translate-y-1/2 z-[2] opacity-40 ${
+            compact ? 'w-14 h-14' : 'w-16 h-16'
+          }`}
+        />
+
+        {/* Slanted-Stripe Left Accent Spine (in bill's own category color) */}
+        <div
+          aria-hidden="true"
+          className="relative z-[3] w-2 shrink-0 rounded-l-[13px] overflow-hidden"
+          style={{
+            background: `linear-gradient(180deg, ${accentColor} 0%, color-mix(in srgb, ${accentColor} 72%, #ffffff) 100%)`,
+          }}
+        >
+          <div className="absolute inset-0 ba-stripe-bar opacity-70" />
+        </div>
+
+        {/* Main Content */}
+        <div className={`relative z-10 flex-1 min-w-0 flex items-center gap-3 ${compact ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}>
+          <span
+            className={`${compact ? 'w-8 h-8 rounded-[9px]' : 'w-10 h-10 rounded-[11px]'} flex items-center justify-center text-white shrink-0 shadow-xs ring-2 ring-white/75`}
+            style={{ background: accentColor }}
+          >
+            <DynamicIcon
+              name={tx.type === 'transfer' ? 'arrow-left-right' : category?.icon || 'tag'}
+              className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'}
+            />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            {/* Anime Technical Micro Header Strip */}
+            {!compact && (
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span
+                  className="inline-block -skew-x-12 px-1.5 py-[1px] text-[8px] font-black tracking-[0.14em] text-white leading-tight shadow-2xs"
+                  style={{ background: accentColor }}
+                >
+                  <span className="inline-block skew-x-12">{typeTag}</span>
+                </span>
+                <span
+                  className="text-[9px] font-mono font-bold tracking-[0.16em] truncate"
+                  style={{ color: `color-mix(in srgb, ${accentColor} 78%, var(--text-muted))` }}
+                >
+                  ARCHIVE // {tx.date.slice(5)}
+                </span>
+              </div>
+            )}
+
+            <div className={`${compact ? 'text-xs sm:text-sm' : 'text-sm'} font-bold text-main truncate flex items-center gap-1.5`}>
+              <span className="truncate">{title}</span>
+              {tx.isRefund && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-income-soft text-income shrink-0">
+                  退款
+                </span>
+              )}
+              {tx.source === 'mcp' && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-accent-soft text-accent font-semibold shrink-0">
+                  MCP
+                </span>
+              )}
+              {tx.source === 'ai_vision' && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-accent-soft text-accent font-semibold shrink-0">
+                  AI识图
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-sub/85 mt-0.5 truncate tabular-nums">
+              {subtitle}
+            </div>
+          </div>
+        </div>
+
+        {/* Jagged Sawtooth Torn Edge on Right */}
+        <LaserSawtoothEdge side="right" variant="main" strokeColor={borderCol} />
+      </div>
+
+      {/* ==================== RIGHT DETACHED TORN TICKET STUB (SWIPE UP TO DISCARD) ==================== */}
+      <div
+        onPointerDown={handleStubPointerDown}
+        onPointerMove={handleStubPointerMove}
+        onPointerUp={handleStubPointerEnd}
+        onPointerCancel={handleStubPointerEnd}
+        style={stubStyle}
+        title={canDiscard ? '按住此票根尾部往上滑即可丢弃至回收站' : undefined}
+        className={`laser-ticket-surface laser-ticket-stub-surface relative shrink-0 rounded-r-[14px] border border-l-0 flex items-center justify-end gap-2 ${
+          discarding
+            ? 'transition-none shadow-[0_14px_28px_rgba(197,48,48,0.18)]'
+            : 'transition-transform duration-200 translate-y-[1.5px] rotate-[1.45deg] group-hover:translate-y-0 group-hover:rotate-[2.2deg]'
+        } ${canDiscard ? 'touch-none select-none cursor-grab active:cursor-grabbing' : ''} ${
+          compact ? 'px-3 py-2.5 min-w-[96px]' : 'px-3.5 sm:px-4 py-3 min-w-[138px]'
+        }`}
+      >
+        {/* Jagged Sawtooth Torn Edge on Left */}
+        <LaserSawtoothEdge side="left" variant="stub" strokeColor={stubBorderCol} />
+
+        {/* Live Swipe-Up Discard Feedback Pill */}
+        {discarding && discardDrag > 4 && (
+          <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap">
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm border ${
+                readyToDiscard
+                  ? 'bg-[#c53030] text-white border-[#c53030]'
+                  : 'bg-[rgba(var(--card-rgb),0.96)] text-expense border-line'
+              }`}
+            >
+              {readyToDiscard ? '✕ 松手丢弃至回收站' : `↑ 上滑丢弃 ${Math.round(discardProgress * 100)}%`}
+            </span>
+          </div>
+        )}
+
+        {/* Vertical Micro-Barcode (Desktop / Full mode) */}
+        {!compact && (
+          <LaserBarcode
+            vertical
+            style={{ color: `color-mix(in srgb, ${accentColor} 42%, var(--text-muted))` }}
+            className="hidden sm:block w-2.5 h-10 relative z-10 mr-0.5 opacity-65"
+          />
+        )}
+
+        <div className="text-right relative z-10">
+          <div className={`${compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'} font-extrabold tabular-nums leading-tight ${amountClass}`}>
+            {amountSign}
+            {fmtCents(Math.abs(tx.amountCents), tx.currency, { masked })}
+          </div>
+          {tx.currency !== 'CNY' ? (
+            <div className="text-[11px] tabular-nums text-dim mt-0.5">
+              ≈ {fmtCents(Math.abs(tx.baseAmountCents), 'CNY', { masked })}
+            </div>
+          ) : (
+            <div
+              className="text-[10px] font-mono font-semibold mt-0.5 tracking-[0.1em]"
+              style={{ color: `color-mix(in srgb, ${accentColor} 72%, var(--text-muted))` }}
+            >
+              NO.{tx.date.slice(5).replace('-', '')}
+            </div>
+          )}
+        </div>
+
+        {actions && (
+          <div
+            className="flex items-center gap-0.5 shrink-0 relative z-10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

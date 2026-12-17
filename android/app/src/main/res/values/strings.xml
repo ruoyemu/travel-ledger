@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">旅费账簿</string>
+    <string name="title_activity_main">旅费账簿</string>
+    <string name="package_name">com.travelledger.app</string>
+    <string name="custom_url_scheme">com.travelledger.app</string>
+</resources>

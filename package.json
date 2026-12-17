@@ -1,0 +1,30 @@
+{
+  "name": "moneybook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MoneyBook — Multi-user personal finance app with React 19, Node.js 22, SQLite WAL, PWA, BYOK AI Vision & MCP Server",
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,green \"npm run dev --workspace=server\" \"npm run dev --workspace=web\"",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:web": "npm run dev --workspace=web",
+    "build": "npm run build --workspace=web && npm run build --workspace=server",
+    "build:web": "npm run build --workspace=web",
+    "android:sync": "npm run build --workspace=web && npx cap sync android",
+    "android:open": "npx cap open android",
+    "start": "npm run start --workspace=server",
+    "ops:backup": "npm run ops:backup --workspace=server",
+    "ops:reset-password": "npm run ops:reset-password --workspace=server --"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  }
+}
