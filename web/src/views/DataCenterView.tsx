@@ -12,6 +12,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {
+  buildLedgerSnapshot,
+  exportLedgerCsv,
+  exportLedgerJson,
+  parseLedgerSnapshotText,
+} from '../utils/ledgerBackup';
 
 export function DataCenterView() {
   const {
@@ -27,6 +33,7 @@ export function DataCenterView() {
     setSubscriptions,
     loans,
     setLoans,
+    fxRates,
     healthAlerts,
     setCurrentView,
     openEntryModal,
@@ -36,28 +43,15 @@ export function DataCenterView() {
 
   const [restoring, setRestoring] = useState(false);
 
-  function downloadClientBlob(content: string, filename: string, mime: string) {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   function handleExportCsv() {
-    const header = '日期,类型,币种,金额,折合CNY,备注';
-    const rows = transactions.map((t) =>
-      [t.date, t.type, t.currency, (t.amountCents / 100).toFixed(2), (t.baseAmountCents / 100).toFixed(2), `"${t.note.replace(/"/g, '""')}"`].join(',')
-    );
-    downloadClientBlob('\uFEFF' + [header, ...rows].join('\r\n'), 'moneybook-export.csv', 'text/csv;charset=utf-8');
+    exportLedgerCsv(transactions);
     showToast('已导出账单 CSV', 'success');
   }
 
   function handleExportJson() {
-    const snapshot = { version: 1, exportedAt: new Date().toISOString(), categories, accounts, transactions, plannedExpenses, subscriptions, loans };
-    downloadClientBlob(JSON.stringify(snapshot, null, 2), 'moneybook-snapshot.json', 'application/json;charset=utf-8');
+    exportLedgerJson(
+      buildLedgerSnapshot({ categories, accounts, transactions, plannedExpenses, subscriptions, loans, fxRates })
+    );
     showToast('已导出完整 JSON 快照', 'success');
   }
 
@@ -74,17 +68,13 @@ export function DataCenterView() {
     }
     setRestoring(true);
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) {
-        throw new Error('快照文件格式不正确');
-      }
+      const parsed = parseLedgerSnapshotText(await file.text());
       setAccounts(parsed.accounts);
-      if (Array.isArray(parsed.categories)) setCategories(parsed.categories);
+      if (parsed.categories) setCategories(parsed.categories);
       setTransactions(parsed.transactions);
-      if (Array.isArray(parsed.plannedExpenses)) setPlannedExpenses(parsed.plannedExpenses);
-      if (Array.isArray(parsed.subscriptions)) setSubscriptions(parsed.subscriptions);
-      if (Array.isArray(parsed.loans)) setLoans(parsed.loans);
+      if (parsed.plannedExpenses) setPlannedExpenses(parsed.plannedExpenses);
+      if (parsed.subscriptions) setSubscriptions(parsed.subscriptions);
+      if (parsed.loans) setLoans(parsed.loans);
       showToast(`已成功恢复 ${parsed.accounts.length} 个账户、${parsed.transactions.length} 笔账单`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '恢复快照失败', 'error');

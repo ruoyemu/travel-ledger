@@ -1,4 +1,15 @@
-import { CURRENCY_SYMBOLS, DEFAULT_RATES_TO_CNY, type CurrencyCode } from '../../../shared/types';
+import {
+  CURRENCY_SYMBOLS,
+  DEFAULT_RATES_TO_CNY,
+  type CurrencyCode,
+  type SubscriptionCycle,
+} from '../../../shared/types';
+
+export function subscriptionMonthlyCents(amountCents: number, cycle: SubscriptionCycle): number {
+  if (cycle === '每年') return Math.round(amountCents / 12);
+  if (cycle === '每季') return Math.round(amountCents / 3);
+  return amountCents;
+}
 
 export function convertCents(
   cents: number,

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { AccountItem, CategoryItem, TransactionItem } from '../../../shared/types';
 import { fmtCents } from '../utils/format';
 import { DynamicIcon } from '../utils/icons';
@@ -11,6 +11,7 @@ import {
 
 const BILL_DISCARD_THRESHOLD_PX = 54;
 const BILL_DISCARD_MAX_PX = 100;
+const TOUCH_HOLD_ARM_MS = 280;
 
 interface BillTicketStubProps {
   tx: TransactionItem;
@@ -37,14 +38,50 @@ export function BillTicketStub({
 }: BillTicketStubProps) {
   const [discardDrag, setDiscardDrag] = useState(0);
   const [discarding, setDiscarding] = useState(false);
-  const dragRef = useRef<{ active: boolean; moved: boolean; pointerId: number; startY: number; curY: number }>({
+  const [touchArmed, setTouchArmed] = useState(false);
+  const stubElRef = useRef<HTMLDivElement | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    armed: boolean;
+    moved: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    curY: number;
+  }>({
     active: false,
+    armed: false,
     moved: false,
     pointerId: -1,
+    startX: 0,
     startY: 0,
     curY: 0,
   });
   const suppressClickRef = useRef(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  // On mobile touch, only block page scroll AFTER user intentionally holds the stub for 280ms
+  useEffect(() => {
+    const el = stubElRef.current;
+    if (!el) return;
+    const onTouchMove = (ev: TouchEvent) => {
+      if (dragRef.current.active && dragRef.current.armed) {
+        ev.preventDefault();
+      }
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      clearHoldTimer();
+      el.removeEventListener('touchmove', onTouchMove);
+    };
+  }, []);
 
   const canDiscard = Boolean(onDiscard);
   const discardProgress = Math.min(1, discardDrag / BILL_DISCARD_THRESHOLD_PX);
@@ -90,21 +127,61 @@ export function BillTicketStub({
   const handleStubPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!canDiscard) return;
     if ((e.target as HTMLElement).closest('button, a')) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    clearHoldTimer();
+    const isTouch = e.pointerType === 'touch';
+    const stubEl = e.currentTarget;
+    if (!isTouch) {
+      try {
+        stubEl.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
     dragRef.current = {
       active: true,
+      armed: !isTouch,
       moved: false,
       pointerId: e.pointerId,
+      startX: e.clientX,
       startY: e.clientY,
       curY: 0,
     };
+    setTouchArmed(false);
     setDiscarding(false);
     setDiscardDrag(0);
+
+    if (isTouch) {
+      const pid = e.pointerId;
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        const st = dragRef.current;
+        if (!st.active || st.pointerId !== pid) return;
+        st.armed = true;
+        setTouchArmed(true);
+        navigator.vibrate?.(12);
+        try {
+          stubEl.setPointerCapture(pid);
+        } catch {
+          // ignore
+        }
+      }, TOUCH_HOLD_ARM_MS);
+    }
   };
 
   const handleStubPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const state = dragRef.current;
     if (!state.active || state.pointerId !== e.pointerId) return;
+
+    // If user moves finger before 280ms hold finishes, they are scrolling the page -> abort cleanly!
+    if (!state.armed) {
+      if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) > 8) {
+        clearHoldTimer();
+        state.active = false;
+        state.pointerId = -1;
+      }
+      return;
+    }
+
     const upDist = Math.max(0, Math.min(BILL_DISCARD_MAX_PX, state.startY - e.clientY));
     if (upDist >= 6) {
       state.moved = true;
@@ -115,28 +192,34 @@ export function BillTicketStub({
   };
 
   const handleStubPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    clearHoldTimer();
     const state = dragRef.current;
     if (!state.active || state.pointerId !== e.pointerId) return;
     const finalDist = state.curY;
     const hadMoved = state.moved;
+    const wasArmed = state.armed;
     state.active = false;
+    state.armed = false;
     state.moved = false;
     state.pointerId = -1;
     state.curY = 0;
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {
       // ignore if already released
     }
+    setTouchArmed(false);
     setDiscarding(false);
     setDiscardDrag(0);
-    if (hadMoved) {
+    if (hadMoved || (e.pointerType === 'touch' && wasArmed)) {
       suppressClickRef.current = true;
       setTimeout(() => {
         suppressClickRef.current = false;
-      }, 60);
+      }, 80);
     }
-    if (finalDist >= BILL_DISCARD_THRESHOLD_PX && onDiscard) {
+    if (wasArmed && finalDist >= BILL_DISCARD_THRESHOLD_PX && onDiscard) {
       onDiscard();
     }
   };
@@ -251,19 +334,22 @@ export function BillTicketStub({
         <LaserSawtoothEdge side="right" variant="main" strokeColor={borderCol} />
       </div>
 
-      {/* ==================== RIGHT DETACHED TORN TICKET STUB (SWIPE UP TO DISCARD) ==================== */}
+      {/* ==================== RIGHT DETACHED TORN TICKET STUB (HOLD & SWIPE UP TO DISCARD) ==================== */}
       <div
+        ref={stubElRef}
         onPointerDown={handleStubPointerDown}
         onPointerMove={handleStubPointerMove}
         onPointerUp={handleStubPointerEnd}
         onPointerCancel={handleStubPointerEnd}
         style={stubStyle}
-        title={canDiscard ? '按住此票根尾部往上滑即可丢弃至回收站' : undefined}
+        title={canDiscard ? '按住此票根尾部往上滑即可丢弃至回收站（手机端请长按片刻后上滑）' : undefined}
         className={`laser-ticket-surface laser-ticket-stub-surface relative shrink-0 rounded-r-[14px] border border-l-0 flex items-center justify-end gap-2 ${
           discarding
             ? 'transition-none shadow-[0_14px_28px_rgba(197,48,48,0.18)]'
-            : 'transition-transform duration-200 translate-y-[1.5px] rotate-[1.45deg] group-hover:translate-y-0 group-hover:rotate-[2.2deg]'
-        } ${canDiscard ? 'touch-none select-none cursor-grab active:cursor-grabbing' : ''} ${
+            : touchArmed
+              ? 'transition-transform duration-150 -translate-y-1 scale-[1.03] shadow-[0_10px_22px_rgba(197,48,48,0.18)] ring-1 ring-[var(--expense)]/40'
+              : 'transition-transform duration-200 translate-y-[1.5px] rotate-[1.45deg] group-hover:translate-y-0 group-hover:rotate-[2.2deg]'
+        } ${canDiscard ? 'touch-pan-y select-none cursor-grab active:cursor-grabbing' : ''} ${
           compact ? 'px-3 py-2.5 min-w-[96px]' : 'px-3.5 sm:px-4 py-3 min-w-[138px]'
         }`}
       >
@@ -271,7 +357,7 @@ export function BillTicketStub({
         <LaserSawtoothEdge side="left" variant="stub" strokeColor={stubBorderCol} />
 
         {/* Live Swipe-Up Discard Feedback Pill */}
-        {discarding && discardDrag > 4 && (
+        {(touchArmed || (discarding && discardDrag > 4)) && (
           <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap">
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm border ${
@@ -280,7 +366,11 @@ export function BillTicketStub({
                   : 'bg-[rgba(var(--card-rgb),0.96)] text-expense border-line'
               }`}
             >
-              {readyToDiscard ? '✕ 松手丢弃至回收站' : `↑ 上滑丢弃 ${Math.round(discardProgress * 100)}%`}
+              {readyToDiscard
+                ? '✕ 松手丢弃至回收站'
+                : discardDrag > 4
+                  ? `↑ 上滑丢弃 ${Math.round(discardProgress * 100)}%`
+                  : '↑ 向上滑丢弃'}
             </span>
           </div>
         )}

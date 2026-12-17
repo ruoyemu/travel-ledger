@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Repeat, Ticket } from 'lucide-react';
 import type { CurrencyCode } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
@@ -36,6 +36,25 @@ export function TicketDeckCard() {
     openTicketDetail,
   } = useApp();
   const [activeIdx, setActiveIdx] = useState(0);
+  const [swipeDragX, setSwipeDragX] = useState(0);
+  const swipeRef = useRef<{
+    active: boolean;
+    locked: 'x' | 'y' | null;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startTime: number;
+    lastDx: number;
+  }>({
+    active: false,
+    locked: null,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    lastDx: 0,
+  });
+  const suppressCardClickRef = useRef(false);
 
   const today = todayIso();
 
@@ -80,6 +99,86 @@ export function TicketDeckCard() {
 
   const step = (delta: number) => {
     setActiveIdx((i) => (i + delta + items.length) % items.length);
+  };
+
+  const handleDeckPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (items.length <= 1) return;
+    swipeRef.current = {
+      active: true,
+      locked: null,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime: performance.now(),
+      lastDx: 0,
+    };
+    setSwipeDragX(0);
+  };
+
+  const handleDeckPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const st = swipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+
+    if (!st.locked) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dx) >= Math.abs(dy) * 1.1) {
+        st.locked = 'x';
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      } else {
+        st.locked = 'y';
+        st.active = false;
+        return;
+      }
+    }
+
+    if (st.locked === 'x') {
+      const clamped = Math.max(-135, Math.min(135, dx));
+      st.lastDx = clamped;
+      setSwipeDragX(clamped);
+    }
+  };
+
+  const handleDeckPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const st = swipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const lockedX = st.locked === 'x';
+    const finalDx = st.lastDx;
+    const elapsed = Math.max(1, performance.now() - st.startTime);
+    const velocity = Math.abs(finalDx) / elapsed;
+
+    st.active = false;
+    st.locked = null;
+    st.pointerId = -1;
+    st.lastDx = 0;
+
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    setSwipeDragX(0);
+
+    if (lockedX) {
+      suppressCardClickRef.current = true;
+      window.setTimeout(() => {
+        suppressCardClickRef.current = false;
+      }, 90);
+
+      if (finalDx <= -40 || (finalDx <= -18 && velocity > 0.32)) {
+        step(1);
+      } else if (finalDx >= 40 || (finalDx >= 18 && velocity > 0.32)) {
+        step(-1);
+      }
+    }
   };
 
   return (
@@ -129,8 +228,14 @@ export function TicketDeckCard() {
         </div>
       </div>
 
-      {/* Center: Fanned 3D Anime Holographic Laser Ticket Deck */}
-      <div className="relative h-[196px] my-3 flex items-center justify-center select-none">
+      {/* Center: Fanned 3D Matte Ticket Deck (Supports Touch & Mouse Horizontal Swipe) */}
+      <div
+        onPointerDown={handleDeckPointerDown}
+        onPointerMove={handleDeckPointerMove}
+        onPointerUp={handleDeckPointerEnd}
+        onPointerCancel={handleDeckPointerEnd}
+        className="relative h-[196px] my-3 flex items-center justify-center select-none touch-pan-y cursor-grab active:cursor-grabbing"
+      >
         {items.map((item, idx) => {
           let offset = idx - safeIdx;
           if (items.length > 2) {
@@ -140,8 +245,10 @@ export function TicketDeckCard() {
           if (Math.abs(offset) > 2) return null;
 
           const isCenter = offset === 0;
-          const rotateDeg = offset * 8.5;
-          const translateX = offset * 60;
+          const liveShiftX = isCenter ? swipeDragX : swipeDragX * 0.32;
+          const liveRotate = isCenter ? swipeDragX * 0.055 : swipeDragX * 0.015;
+          const rotateDeg = offset * 8.5 + liveRotate;
+          const translateX = offset * 60 + liveShiftX;
           const translateY = Math.abs(offset) * 8;
           const scale = isCenter ? 1 : Math.max(0.84, 1 - Math.abs(offset) * 0.08);
           const zIndex = 20 - Math.abs(offset) * 4;
@@ -149,7 +256,8 @@ export function TicketDeckCard() {
           const borderCol = `color-mix(in srgb, ${item.color} 38%, var(--card-border))`;
 
           const cardStyle = {
-            transform: `translateX(${translateX}px) translateY(${translateY}px) rotate(${rotateDeg}deg) scale(${scale})`,
+            transform: `translateX(${translateX.toFixed(1)}px) translateY(${translateY}px) rotate(${rotateDeg.toFixed(2)}deg) scale(${scale})`,
+            transition: swipeDragX !== 0 ? 'none' : undefined,
             zIndex,
             opacity,
             borderColor: borderCol,
@@ -161,6 +269,7 @@ export function TicketDeckCard() {
               key={item.id}
               type="button"
               onClick={() => {
+                if (suppressCardClickRef.current) return;
                 if (isCenter) openTicketDetail({ kind: item.kind, id: item.id });
                 else setActiveIdx(idx);
               }}

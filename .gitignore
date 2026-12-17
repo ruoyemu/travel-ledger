@@ -7,6 +7,7 @@ dist/
 *.sqlite-wal
 *.sqlite-shm
 *.log
+*.tsbuildinfo
 .DS_Store
 android/.gradle/
 android/build/

@@ -1,3 +1,4 @@
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Archive,
   Briefcase,
@@ -82,6 +83,80 @@ export function SidebarAndNav({
     { id: 'health', label: '行程', icon: CalendarClock, badge: pendingPlansCount > 0 ? pendingPlansCount : undefined },
     { id: 'accounts', label: '行囊', icon: Briefcase },
   ];
+
+  const mobileDockRef = useRef<HTMLElement | null>(null);
+  const dockSwipeRef = useRef<{ active: boolean; pointerId: number; startX: number; moved: boolean }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    moved: false,
+  });
+  const suppressDockClickRef = useRef(false);
+  const [dockScrubIdx, setDockScrubIdx] = useState<number | null>(null);
+
+  const activePrimaryIdx = primaryNav.findIndex((item) => item.id === currentView);
+  const effectiveDockIdx = dockScrubIdx !== null ? dockScrubIdx : activePrimaryIdx;
+
+  const pickDockIndexFromClientX = (clientX: number): number => {
+    const rect = mobileDockRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return Math.max(0, activePrimaryIdx);
+    const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+    return Math.min(primaryNav.length - 1, Math.floor(ratio * primaryNav.length));
+  };
+
+  const handleDockPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    dockSwipeRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      moved: false,
+    };
+  };
+
+  const handleDockPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const st = dockSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    if (!st.moved && Math.abs(e.clientX - st.startX) < 10) return;
+
+    if (!st.moved) {
+      st.moved = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+    const nextIdx = pickDockIndexFromClientX(e.clientX);
+    setDockScrubIdx(nextIdx);
+    const target = primaryNav[nextIdx];
+    if (target && target.id !== currentView) {
+      setCurrentView(target.id);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleDockPointerEnd = (e: ReactPointerEvent<HTMLElement>) => {
+    const st = dockSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const hadMoved = st.moved;
+    st.active = false;
+    st.moved = false;
+    st.pointerId = -1;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    setDockScrubIdx(null);
+    if (hadMoved) {
+      suppressDockClickRef.current = true;
+      window.setTimeout(() => {
+        suppressDockClickRef.current = false;
+      }, 80);
+    }
+  };
 
   return (
     <>
@@ -223,72 +298,94 @@ export function SidebarAndNav({
       </aside>
 
       {/* ==================== MOBILE STICKY HEADER (< 680px) ==================== */}
-      <header className="desk:hidden sticky top-0 z-30 h-16 px-4 glass-header-mobile flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => handleNavClick('dashboard')}
-          className="flex items-center gap-2.5 min-w-0 text-left"
-        >
-          <div
-            className="w-[34px] h-[34px] rounded-[10px] text-[#f9ebd0] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/10"
-            style={{ background: 'linear-gradient(140deg, #1d1a29 0%, #302847 100%)' }}
-          >
-            <StarlightEmblem className="w-[19px] h-[19px]" />
-          </div>
-          <div className="min-w-0">
-            <div className="font-serif-display font-semibold text-[17px] text-main leading-tight truncate">旅费账簿</div>
-          </div>
-        </button>
-
-        {/* Compact Square Icon Buttons on Mobile Header */}
-        <div className="flex items-center gap-2 shrink-0">
+      <header className="desk:hidden sticky top-0 z-30 pt-[env(safe-area-inset-top)] glass-header-mobile">
+        <div className="h-16 px-4 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => handleNavClick('data-center')}
-            className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
-              currentView === 'data-center' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
-            }`}
-            title="账簿档案室"
+            onClick={() => handleNavClick('dashboard')}
+            className="flex items-center gap-2.5 min-w-0 text-left"
           >
-            <Archive className="w-[18px] h-[18px]" />
-            {healthAlerts.length > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
-            )}
+            <div
+              className="w-[34px] h-[34px] rounded-[10px] text-[#f9ebd0] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/10"
+              style={{ background: 'linear-gradient(140deg, #1d1a29 0%, #302847 100%)' }}
+            >
+              <StarlightEmblem className="w-[19px] h-[19px]" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-serif-display font-semibold text-[17px] text-main leading-tight truncate">旅费账簿</div>
+            </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavClick('settings')}
-            className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
-              currentView === 'settings' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
-            }`}
-            title="账簿整备与 AI/MCP 配置"
-          >
-            <Settings className="w-[18px] h-[18px]" />
-            {mcpPendingActions.length > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
-            )}
-          </button>
+          {/* Compact Square Icon Buttons on Mobile Header */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNavClick('data-center')}
+              className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
+                currentView === 'data-center' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
+              }`}
+              title="账簿档案室"
+            >
+              <Archive className="w-[18px] h-[18px]" />
+              {healthAlerts.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavClick('settings')}
+              className={`relative w-10 h-10 rounded-[12px] btn-secondary flex items-center justify-center ${
+                currentView === 'settings' ? 'border-[var(--accent)] text-accent bg-accent-soft' : 'text-sub'
+              }`}
+              title="账簿整备与 AI/MCP 配置"
+            >
+              <Settings className="w-[18px] h-[18px]" />
+              {mcpPendingActions.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* ==================== MOBILE FLOATING FROSTED CAPSULE DOCK + AI SCAN + '+' ORB (< 680px) ==================== */}
       <div className="desk:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none px-3 pb-[calc(14px+env(safe-area-inset-bottom))]">
         <div className="max-w-[460px] mx-auto flex items-center gap-2">
-          {/* Frosted Capsule Dock (4 Tabs, Re-tap Active Tab Scrolls to Top) */}
-          <nav className="pointer-events-auto flex-1 min-w-0 floating-dock rounded-full p-1.5 grid grid-cols-4 gap-0.5">
-            {primaryNav.map((item) => {
+          {/* Frosted Capsule Dock (4 Tabs, Supports Horizontal Thumb Swipe + Re-tap Scroll to Top) */}
+          <nav
+            ref={mobileDockRef}
+            onPointerDown={handleDockPointerDown}
+            onPointerMove={handleDockPointerMove}
+            onPointerUp={handleDockPointerEnd}
+            onPointerCancel={handleDockPointerEnd}
+            className="pointer-events-auto relative flex-1 min-w-0 floating-dock rounded-full p-1.5 grid grid-cols-4 gap-0.5 touch-none select-none"
+          >
+            {/* Sliding Active Pill Indicator */}
+            {effectiveDockIdx >= 0 && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 'calc((100% - 12px) / 4)',
+                  transform: `translateX(${effectiveDockIdx * 100}%)`,
+                }}
+                className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-accent-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-transform duration-200 ease-out"
+              />
+            )}
+
+            {primaryNav.map((item, idx) => {
               const Icon = item.icon;
-              const active = currentView === item.id;
+              const active = effectiveDockIdx === idx;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleNavClick(item.id)}
-                  className={`pressable h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
-                    active
-                      ? 'bg-accent-soft text-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]'
-                      : 'text-sub hover:text-main'
+                  onClick={() => {
+                    if (suppressDockClickRef.current) return;
+                    handleNavClick(item.id);
+                  }}
+                  className={`relative z-10 pressable h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                    active ? 'text-accent' : 'text-sub hover:text-main'
                   }`}
                 >
                   <Icon className={`w-[18px] h-[18px] transition-transform duration-200 ${active ? 'scale-110' : ''}`} />
