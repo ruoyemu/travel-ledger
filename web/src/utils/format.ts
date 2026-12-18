@@ -5,6 +5,15 @@ import {
   type SubscriptionCycle,
 } from '../../../shared/types';
 
+export function isCapacitorNative(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    )
+  );
+}
+
 export function subscriptionMonthlyCents(amountCents: number, cycle: SubscriptionCycle): number {
   if (cycle === '每年') return Math.round(amountCents / 12);
   if (cycle === '每季') return Math.round(amountCents / 3);

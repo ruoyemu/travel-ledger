@@ -1,17 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useApp, type ViewName } from '../context/AppContext';
+import { isCapacitorNative } from '../utils/format';
 
 declare global {
   interface Window {
     __travelLedgerHandleBack?: () => boolean;
   }
 }
-
-const isCapacitorNative = () =>
-  typeof window !== 'undefined' &&
-  Boolean(
-    (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
-  );
 
 /**
  * Intercepts Android hardware/gesture Back (via MainActivity bridge) and mobile browser popstate:

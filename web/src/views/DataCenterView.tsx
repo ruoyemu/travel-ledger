@@ -17,27 +17,21 @@ import {
   buildLedgerSnapshot,
   exportLedgerCsv,
   exportLedgerJson,
-  parseLedgerSnapshotText,
 } from '../utils/ledgerBackup';
 
 export function DataCenterView() {
   const {
     accounts,
-    setAccounts,
     categories,
-    setCategories,
     transactions,
-    setTransactions,
     plannedExpenses,
-    setPlannedExpenses,
     subscriptions,
-    setSubscriptions,
     loans,
-    setLoans,
     fxRates,
     healthAlerts,
     hasDemoData,
     clearToCleanLedger,
+    restoreLedgerFromJsonFile,
     setCurrentView,
     openEntryModal,
     openCsvModal,
@@ -65,22 +59,9 @@ export function DataCenterView() {
   async function handleJsonRestore(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!window.confirm('导入 JSON 快照将会替换您当前的全部账单、账户和计划数据，确定继续吗？')) {
-      e.target.value = '';
-      return;
-    }
     setRestoring(true);
     try {
-      const parsed = parseLedgerSnapshotText(await file.text());
-      setAccounts(parsed.accounts);
-      if (parsed.categories) setCategories(parsed.categories);
-      setTransactions(parsed.transactions);
-      if (parsed.plannedExpenses) setPlannedExpenses(parsed.plannedExpenses);
-      if (parsed.subscriptions) setSubscriptions(parsed.subscriptions);
-      if (parsed.loans) setLoans(parsed.loans);
-      showToast(`已成功恢复 ${parsed.accounts.length} 个账户、${parsed.transactions.length} 笔账单`, 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '恢复快照失败', 'error');
+      await restoreLedgerFromJsonFile(file);
     } finally {
       setRestoring(false);
       e.target.value = '';

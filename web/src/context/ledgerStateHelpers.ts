@@ -137,6 +137,7 @@ export interface AppContextValue {
   refreshAll: () => Promise<void>;
   resetLocalData: () => void;
   clearToCleanLedger: () => void;
+  restoreLedgerFromJsonFile: (file: File) => Promise<boolean>;
 
   currentView: ViewName;
   setCurrentView: (v: ViewName) => void;

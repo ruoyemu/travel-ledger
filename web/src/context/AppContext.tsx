@@ -26,6 +26,7 @@ import {
 } from '../../../shared/types';
 import { createCleanBundle, createDemoBundle, hasDemoSampleData } from '../data/demoData';
 import { convertCents, loadLocalWallpaper, PRESET_WALLPAPERS, saveLocalWallpaper } from '../utils/format';
+import { parseLedgerSnapshotText } from '../utils/ledgerBackup';
 import {
   LOCAL_STORAGE_KEY,
   loadInitialBundle,
@@ -317,6 +318,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast('已清空示例数据，你的专属空白账簿已就绪！', 'success');
   }, [settings, fxRates, showToast]);
 
+  const restoreLedgerFromJsonFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      if (!window.confirm('导入 JSON 快照将会替换您当前的全部账单、账户和行程数据，确定继续吗？')) {
+        return false;
+      }
+      try {
+        const parsed = parseLedgerSnapshotText(await file.text());
+        setAccounts(parsed.accounts);
+        if (parsed.categories) setCategories(parsed.categories);
+        setTransactions(parsed.transactions);
+        if (parsed.plannedExpenses) setPlannedExpenses(parsed.plannedExpenses);
+        if (parsed.subscriptions) setSubscriptions(parsed.subscriptions);
+        if (parsed.loans) setLoans(parsed.loans);
+        showToast(`已成功恢复 ${parsed.accounts.length} 个账户、${parsed.transactions.length} 笔账单`, 'success');
+        return true;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '恢复快照失败', 'error');
+        return false;
+      }
+    },
+    [showToast]
+  );
+
   const setPeriod = useCallback(
     (next: { year?: number; month?: number; selectedDay?: number | null; periodMode?: PeriodMode }) => {
       if (next.year !== undefined) setYear(next.year);
@@ -399,6 +423,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         refreshAll,
         resetLocalData,
         clearToCleanLedger,
+        restoreLedgerFromJsonFile,
         currentView,
         setCurrentView,
         healthCategory,

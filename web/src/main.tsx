@@ -2,18 +2,17 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { App } from './App';
+import { isCapacitorNative } from './utils/format';
 
 // Register lightweight PWA Service Worker (skip inside Capacitor native Android/iOS shell)
-const isCapacitorNative =
-  typeof window !== 'undefined' &&
-  Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+const nativePlatform = isCapacitorNative();
 
-if (isCapacitorNative) {
+if (nativePlatform) {
   // Native MainActivity already applies exact status/navigation bar insets; prevent WebView CSS double-padding
   document.documentElement.classList.add('capacitor-native');
 }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD && !isCapacitorNative) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !nativePlatform) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
