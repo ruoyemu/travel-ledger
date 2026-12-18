@@ -1,9 +1,28 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+function resolveAppVersion(): string {
+  const fromEnv = process.env.VITE_APP_VERSION?.trim();
+  if (fromEnv) return fromEnv.replace(/^v/i, '');
+  try {
+    const tag = execSync('git describe --tags --abbrev=0 --match v*', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+    }).trim();
+    if (tag) return tag.replace(/^v/i, '');
+  } catch {
+    // fallback when building outside a git checkout
+  }
+  return '2.3.1';
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(resolveAppVersion()),
+  },
   server: {
     port: 5173,
     proxy: {

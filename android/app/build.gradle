@@ -7,14 +7,17 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def ciVersionCode = project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 20301
+def ciVersionName = project.hasProperty('appVersionName') ? project.property('appVersionName').toString() : "2.3.1"
+
 android {
     namespace = "com.travelledger.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.travelledger.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 230
-        versionName "2.3.0"
+        versionCode ciVersionCode
+        versionName ciVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
