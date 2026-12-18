@@ -9,6 +9,7 @@ import {
   HardDriveDownload,
   ScanLine,
   ScanSearch,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -35,6 +36,8 @@ export function DataCenterView() {
     setLoans,
     fxRates,
     healthAlerts,
+    hasDemoData,
+    clearToCleanLedger,
     setCurrentView,
     openEntryModal,
     openCsvModal,
@@ -118,6 +121,33 @@ export function DataCenterView() {
           </div>
         </div>
       </div>
+
+      {hasDemoData && (
+        <div className="glass-card rounded-[18px] p-4 sm:p-5 border border-[var(--accent)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-main">体验完毕？清空示例数据开始正式记账</div>
+            <p className="text-xs text-sub mt-0.5 leading-relaxed">
+              一键清除所有演示账单、行程与借贷，保留常用分类与 2 个 ¥0 初始账户（微信钱包 / 支付宝）。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  '确定清空全部示例数据，开始正式个人记账吗？\n（常用分类、汇率与外观设置会保留）'
+                )
+              ) {
+                clearToCleanLedger();
+              }
+            }}
+            className="btn-accent pressable shrink-0 px-4 h-9 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>清空示例数据</span>
+          </button>
+        </div>
+      )}
 
       {/* Smart Ledger Health Check */}
       <div className="glass-card rounded-[18px] p-5 sm:p-6 space-y-4">

@@ -8,6 +8,7 @@
 
 ## 开发铁律
 - **文件大小拦截**：提交被 `.git/hooks/pre-commit`（`scripts/check-file-size.mjs`）拒绝时，照报错把超过 20 KB（约 5,000 tokens）的文件按功能拆小后再提交，不绕过钩子。
+- **提交署名**：Git 提交信息末尾保留 `Co-authored-by: Gemini <176961590+gemini-code-assist[bot]@users.noreply.github.com>`，使 GitHub 仓库贡献列表显示 Gemini。
 - **先搜再写**：写新函数、业务规则或公共 UI 前，先搜项目里有没有现成的：
   - 金额格式化、8 币种汇率换算、周期订阅月均折算 → `web/src/utils/format.ts`
   - 账本快照生成、外键完整性校验、CSV/JSON 导出恢复与 AES 加密 → `web/src/utils/ledgerBackup.ts`

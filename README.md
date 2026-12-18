@@ -19,3 +19,7 @@ npm run build:web      # 构建前端静态产物 (web/dist)
 npm run android:sync   # 构建前端并同步至 Capacitor Android 工程
 npm run build          # 构建前端与后端
 ```
+
+## 贡献者
+- **Kita** ([@ruoyemu](https://github.com/ruoyemu)) — 产品设计、需求规划与版本维护
+- **Gemini** (Google Antigravity / Gemini) — 协同架构、前端交互与移动端适配开发

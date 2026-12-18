@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
-import { Download, HardDrive, Lock, RotateCcw, Upload } from 'lucide-react';
+import { Download, HardDrive, Lock, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
   buildLedgerSnapshot,
@@ -33,7 +33,9 @@ export function BackupExportCard({
     loans,
     setLoans,
     fxRates,
+    hasDemoData,
     resetLocalData,
+    clearToCleanLedger,
     showToast,
   } = useApp();
 
@@ -330,18 +332,37 @@ export function BackupExportCard({
           </label>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm('确定将本地账本重置为初始示例数据吗？当前本地修改将被清空。')) {
-              resetLocalData();
-            }
-          }}
-          className="text-xs font-medium text-dim hover:text-expense inline-flex items-center gap-1.5 px-3 h-9 rounded-[10px] hover:bg-[var(--expense-soft)] transition cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>重置示例数据</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  '确定清空全部账单、行程、订阅与借贷，并将账户重置为 ¥0 初始状态吗？\n（收支分类、汇率与外观设置会保留）'
+                )
+              ) {
+                clearToCleanLedger();
+              }
+            }}
+            className="text-xs font-semibold text-expense bg-expense-soft/70 hover:bg-expense-soft inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[10px] transition cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{hasDemoData ? '清空示例开始记账' : '清空全部数据'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('确定载入示例体验数据吗？当前本地账本记录将被替换。')) {
+                resetLocalData();
+              }
+            }}
+            className="text-xs font-medium text-dim hover:text-main inline-flex items-center gap-1.5 px-3 h-9 rounded-[10px] hover:bg-[var(--hover-bg)] transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>载入示例数据</span>
+          </button>
+        </div>
       </div>
     </div>
   );

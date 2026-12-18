@@ -151,3 +151,46 @@ export function createDemoBundle(): {
     fxRates,
   };
 }
+
+/** Clean blank-slate ledger for real personal use: keeps default categories & ¥0 starter accounts, wipes all demo records. */
+export function createCleanBundle(
+  existingSettings?: UserSettings | null,
+  existingFxRates?: FxRateMap | null
+): ReturnType<typeof createDemoBundle> {
+  const base = createDemoBundle();
+  const nowIso = new Date().toISOString();
+
+  const starterAccounts: AccountItem[] = [
+    { id: 'acc_wechat', name: '微信钱包', type: '电子钱包', currency: 'CNY', balanceCents: 0, initialBalanceCents: 0, color: '#10b981', icon: 'message-circle', hidden: false, updatedAt: nowIso },
+    { id: 'acc_alipay', name: '支付宝', type: '电子钱包', currency: 'CNY', balanceCents: 0, initialBalanceCents: 0, color: '#0ea5e9', icon: 'smartphone', hidden: false, updatedAt: nowIso },
+  ];
+
+  return {
+    accounts: starterAccounts,
+    categories: base.categories,
+    transactions: [],
+    trashedTransactions: [],
+    plannedExpenses: [],
+    subscriptions: [],
+    loans: [],
+    healthAlerts: [],
+    settings: existingSettings ? { ...base.settings, ...existingSettings } : base.settings,
+    fxRates: existingFxRates
+      ? { ...existingFxRates, rates: { ...DEFAULT_RATES_TO_CNY, ...existingFxRates.rates } }
+      : { rates: { ...DEFAULT_RATES_TO_CNY }, updatedAt: nowIso, source: 'default' },
+  };
+}
+
+export function hasDemoSampleData(state: {
+  transactions: TransactionItem[];
+  plannedExpenses: PlannedExpenseItem[];
+  subscriptions: SubscriptionItem[];
+  loans: LoanItem[];
+}): boolean {
+  return (
+    state.transactions.some((t) => t.id.startsWith('demo_')) ||
+    state.plannedExpenses.some((p) => p.id.startsWith('demo_')) ||
+    state.subscriptions.some((s) => s.id.startsWith('demo_')) ||
+    state.loans.some((l) => l.id.startsWith('demo_'))
+  );
+}

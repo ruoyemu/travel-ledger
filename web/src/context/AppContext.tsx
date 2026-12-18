@@ -3,11 +3,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from 'react';
 import {
   CURRENCY_NAMES,
@@ -25,228 +24,21 @@ import {
   type TransactionItem,
   type UserSettings,
 } from '../../../shared/types';
-import { createDemoBundle } from '../data/demoData';
+import { createCleanBundle, createDemoBundle, hasDemoSampleData } from '../data/demoData';
 import { convertCents, loadLocalWallpaper, PRESET_WALLPAPERS, saveLocalWallpaper } from '../utils/format';
+import {
+  LOCAL_STORAGE_KEY,
+  loadInitialBundle,
+  type AppContextValue,
+  type HealthCategory,
+  type PeriodMode,
+  type PersistedState,
+  type TicketDetailTarget,
+  type ToastItem,
+  type ViewName,
+} from './ledgerStateHelpers';
 
-export type ViewName = 'dashboard' | 'transactions' | 'accounts' | 'health' | 'data-center' | 'settings';
-export type PeriodMode = 'week' | 'month' | 'year';
-export type HealthCategory = 'plan' | 'sub' | 'loan';
-export type TicketDetailTarget =
-  | { kind: 'tx'; id: string }
-  | { kind: 'plan'; id: string }
-  | { kind: 'sub'; id: string }
-  | { kind: 'loan'; id: string };
-
-const LOCAL_STORAGE_KEY = 'moneybook_local_state_v1';
-
-export interface ToastItem {
-  id: string;
-  message: string;
-  type: 'success' | 'info' | 'warning' | 'error';
-}
-
-interface PersistedState {
-  accounts: AccountItem[];
-  categories: CategoryItem[];
-  transactions: TransactionItem[];
-  trashedTransactions: TransactionItem[];
-  plannedExpenses: PlannedExpenseItem[];
-  trashedPlans: PlannedExpenseItem[];
-  subscriptions: SubscriptionItem[];
-  trashedSubscriptions: SubscriptionItem[];
-  loans: LoanItem[];
-  trashedLoans: LoanItem[];
-  healthAlerts: HealthAlert[];
-  settings: UserSettings;
-  fxRates: FxRateMap;
-}
-
-function loadInitialBundle(): PersistedState {
-  const fallback = createDemoBundle();
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (Array.isArray(parsed.accounts) && Array.isArray(parsed.categories) && Array.isArray(parsed.transactions)) {
-        return {
-          accounts: parsed.accounts,
-          categories: parsed.categories,
-          transactions: parsed.transactions,
-          trashedTransactions: Array.isArray(parsed.trashedTransactions) ? parsed.trashedTransactions : [],
-          plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : fallback.plannedExpenses,
-          trashedPlans: Array.isArray(parsed.trashedPlans) ? parsed.trashedPlans : [],
-          subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : fallback.subscriptions,
-          trashedSubscriptions: Array.isArray(parsed.trashedSubscriptions) ? parsed.trashedSubscriptions : [],
-          loans: Array.isArray(parsed.loans) ? parsed.loans : fallback.loans,
-          trashedLoans: Array.isArray(parsed.trashedLoans) ? parsed.trashedLoans : [],
-          healthAlerts: Array.isArray(parsed.healthAlerts) ? parsed.healthAlerts : fallback.healthAlerts,
-          settings: parsed.settings ? { ...fallback.settings, ...parsed.settings } : fallback.settings,
-          fxRates: parsed.fxRates
-            ? {
-                ...parsed.fxRates,
-                rates: { ...DEFAULT_RATES_TO_CNY, ...parsed.fxRates.rates },
-              }
-            : fallback.fxRates,
-        };
-      }
-    }
-  } catch {
-    // fallback to default local seed
-  }
-  return {
-    accounts: fallback.accounts,
-    categories: fallback.categories,
-    transactions: fallback.transactions,
-    trashedTransactions: fallback.trashedTransactions,
-    plannedExpenses: fallback.plannedExpenses,
-    trashedPlans: [],
-    subscriptions: fallback.subscriptions,
-    trashedSubscriptions: [],
-    loans: fallback.loans,
-    trashedLoans: [],
-    healthAlerts: fallback.healthAlerts,
-    settings: fallback.settings,
-    fxRates: fallback.fxRates,
-  };
-}
-
-interface AppContextValue {
-  // Always local-first mode (no login required)
-  isDemoMode: boolean;
-
-  // Core data
-  accounts: AccountItem[];
-  setAccounts: Dispatch<SetStateAction<AccountItem[]>>;
-  categories: CategoryItem[];
-  setCategories: Dispatch<SetStateAction<CategoryItem[]>>;
-  transactions: TransactionItem[];
-  setTransactions: Dispatch<SetStateAction<TransactionItem[]>>;
-  trashedTransactions: TransactionItem[];
-  setTrashedTransactions: Dispatch<SetStateAction<TransactionItem[]>>;
-  plannedExpenses: PlannedExpenseItem[];
-  setPlannedExpenses: Dispatch<SetStateAction<PlannedExpenseItem[]>>;
-  trashedPlans: PlannedExpenseItem[];
-  setTrashedPlans: Dispatch<SetStateAction<PlannedExpenseItem[]>>;
-  subscriptions: SubscriptionItem[];
-  setSubscriptions: Dispatch<SetStateAction<SubscriptionItem[]>>;
-  trashedSubscriptions: SubscriptionItem[];
-  setTrashedSubscriptions: Dispatch<SetStateAction<SubscriptionItem[]>>;
-  loans: LoanItem[];
-  setLoans: Dispatch<SetStateAction<LoanItem[]>>;
-  trashedLoans: LoanItem[];
-  setTrashedLoans: Dispatch<SetStateAction<LoanItem[]>>;
-  healthAlerts: HealthAlert[];
-  settings: UserSettings | null;
-  setSettings: Dispatch<SetStateAction<UserSettings | null>>;
-  fxRates: FxRateMap;
-  setFxRates: Dispatch<SetStateAction<FxRateMap>>;
-  displayCurrency: CurrencyCode;
-  setDisplayCurrency: (code: CurrencyCode) => void;
-  updateFxRate: (code: CurrencyCode, rateToCny: number) => void;
-  resetFxRates: () => void;
-  convertToDisplay: (cents: number, fromCurrency: CurrencyCode) => number;
-  convertCnyToDisplay: (cnyCents: number) => number;
-  mcpPendingActions: McpPendingAction[];
-  refreshAll: () => Promise<void>;
-  resetLocalData: () => void;
-
-  // Navigation & period
-  currentView: ViewName;
-  setCurrentView: (v: ViewName) => void;
-  healthCategory: HealthCategory;
-  setHealthCategory: (cat: HealthCategory) => void;
-  openHealthCategory: (cat: HealthCategory) => void;
-  periodMode: PeriodMode;
-  setPeriodMode: (m: PeriodMode) => void;
-  year: number;
-  month: number;
-  selectedDay: number | null;
-  setPeriod: (next: { year?: number; month?: number; selectedDay?: number | null; periodMode?: PeriodMode }) => void;
-  stepPeriod: (delta: number) => void;
-
-  // Appearance & privacy
-  privacyMask: boolean;
-  togglePrivacy: () => void;
-  applyThemeLocal: (theme: ThemeId, persist?: boolean) => void;
-  applyGlassLocal: (blur: number, opacity: number, persist?: boolean) => void;
-  applyPresetWallpaper: (key: string) => Promise<void>;
-  applyImageWallpaper: (dataUrl: string) => Promise<void>;
-  clearWallpaper: () => Promise<void>;
-
-  // Modals
-  entryModal: {
-    open: boolean;
-    tab: 'manual' | 'vision' | 'chat';
-    initialType?: 'expense' | 'income' | 'transfer';
-    editTx?: TransactionItem | null;
-    prefillTx?: Partial<TransactionItem> | null;
-    returnToTicket?: TicketDetailTarget | null;
-  };
-  openEntryModal: (
-    tab?: 'manual' | 'vision' | 'chat',
-    initialType?: 'expense' | 'income' | 'transfer',
-    editTx?: TransactionItem | null,
-    prefillTx?: Partial<TransactionItem> | null,
-    returnToTicket?: TicketDetailTarget | null
-  ) => void;
-  closeEntryModal: () => void;
-
-  ticketDetail: TicketDetailTarget | null;
-  openTicketDetail: (target: TicketDetailTarget) => void;
-  closeTicketDetail: () => void;
-
-  addAccountOpen: boolean;
-  setAddAccountOpen: (open: boolean) => void;
-  calibrateAccountTarget: AccountItem | null;
-  setCalibrateAccountTarget: (acc: AccountItem | null) => void;
-
-  planModal: {
-    open: boolean;
-    defaultDate?: string;
-    editPlan?: PlannedExpenseItem | null;
-    returnToTicket?: TicketDetailTarget | null;
-  };
-  openPlanModal: (
-    defaultDate?: string,
-    editPlan?: PlannedExpenseItem | null,
-    returnToTicket?: TicketDetailTarget | null
-  ) => void;
-  closePlanModal: () => void;
-
-  subModal: {
-    open: boolean;
-    defaultDate?: string;
-    editSub?: SubscriptionItem | null;
-    returnToTicket?: TicketDetailTarget | null;
-  };
-  openSubModal: (
-    defaultDate?: string,
-    editSub?: SubscriptionItem | null,
-    returnToTicket?: TicketDetailTarget | null
-  ) => void;
-  closeSubModal: () => void;
-
-  loanModal: {
-    open: boolean;
-    defaultDate?: string;
-    editLoan?: LoanItem | null;
-    returnToTicket?: TicketDetailTarget | null;
-  };
-  openLoanModal: (
-    defaultDate?: string,
-    editLoan?: LoanItem | null,
-    returnToTicket?: TicketDetailTarget | null
-  ) => void;
-  closeLoanModal: () => void;
-
-  csvModal: { open: boolean; platform: 'wechat' | 'alipay' | 'generic' };
-  openCsvModal: (platform: 'wechat' | 'alipay' | 'generic') => void;
-  closeCsvModal: () => void;
-
-  // Toasts
-  toasts: ToastItem[];
-  showToast: (message: string, type?: ToastItem['type']) => void;
-}
+export type { HealthCategory, PeriodMode, TicketDetailTarget, ToastItem, ViewName };
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -331,6 +123,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const isDemoMode = true;
+  const hasDemoData = useMemo(
+    () => hasDemoSampleData({ transactions, plannedExpenses, subscriptions, loans }),
+    [transactions, plannedExpenses, subscriptions, loans]
+  );
 
   const showToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -393,7 +189,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Apply initial theme & wallpaper
   useEffect(() => {
     void loadLocalWallpaper().then(applyWallpaperDom);
     if (init.settings) {
@@ -403,7 +198,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [applyWallpaperDom, init.settings]);
 
-  // Auto-persist all local ledger data to localStorage
   useEffect(() => {
     if (!settings) return;
     try {
@@ -502,8 +296,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute('data-theme', fresh.settings.theme);
     document.documentElement.style.setProperty('--glass-blur', `${fresh.settings.glassBlur}px`);
     document.documentElement.style.setProperty('--card-alpha', (fresh.settings.cardOpacity / 100).toFixed(2));
-    showToast('已重置为初始示例账本', 'info');
+    showToast('已恢复为示例体验账簿', 'info');
   }, [showToast]);
+
+  const clearToCleanLedger = useCallback(() => {
+    const clean = createCleanBundle(settings, fxRates);
+    setAccounts(clean.accounts);
+    setCategories(clean.categories);
+    setTransactions([]);
+    setTrashedTransactions([]);
+    setPlannedExpenses([]);
+    setTrashedPlans([]);
+    setSubscriptions([]);
+    setTrashedSubscriptions([]);
+    setLoans([]);
+    setTrashedLoans([]);
+    setHealthAlerts([]);
+    setSettings(clean.settings);
+    setFxRates(clean.fxRates);
+    showToast('已清空示例数据，你的专属空白账簿已就绪！', 'success');
+  }, [settings, fxRates, showToast]);
 
   const setPeriod = useCallback(
     (next: { year?: number; month?: number; selectedDay?: number | null; periodMode?: PeriodMode }) => {
@@ -551,6 +363,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider
       value={{
         isDemoMode,
+        hasDemoData,
         accounts,
         setAccounts,
         categories,
@@ -585,6 +398,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         mcpPendingActions,
         refreshAll,
         resetLocalData,
+        clearToCleanLedger,
         currentView,
         setCurrentView,
         healthCategory,
