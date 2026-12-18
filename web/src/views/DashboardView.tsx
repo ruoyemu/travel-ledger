@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ReceiptText } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ReceiptText } from 'lucide-react';
 import { api } from '../api/client';
 import { BillTicketStub } from '../components/BillTicketStub';
-import { CalendarPopover } from '../components/CalendarPopover';
 import { TicketDeckCard } from '../components/TicketDeckCard';
-import { useApp, type PeriodMode } from '../context/AppContext';
-import { fmtCents, formatDateIso, getWeekRange, subscriptionMonthlyCents } from '../utils/format';
+import { useApp } from '../context/AppContext';
+import { fmtCents, getWeekRange, subscriptionMonthlyCents } from '../utils/format';
 import { DashboardCategorySection } from './dashboard/DashboardCategorySection';
 import { DashboardKpiCard } from './dashboard/DashboardKpiCard';
 import { DashboardOverviewGrid } from './dashboard/DashboardOverviewGrid';
@@ -28,12 +27,6 @@ export function DashboardView() {
     displayCurrency,
     convertToDisplay,
     convertCnyToDisplay,
-    periodMode,
-    year,
-    month,
-    selectedDay,
-    setPeriod,
-    stepPeriod,
     privacyMask,
     setCurrentView,
     openHealthCategory,
@@ -42,88 +35,51 @@ export function DashboardView() {
     showToast,
   } = useApp();
 
-  const [calOpen, setCalOpen] = useState(false);
-  const calAnchorRef = useRef<HTMLDivElement>(null);
-  const [flowFocus, setFlowFocus] = useState<FlowFocus>('expense');
+  const [kpiFlow, setKpiFlow] = useState<FlowFocus>('expense');
   const [budgetExpanded, setBudgetExpanded] = useState(false);
   const [healthExpanded, setHealthExpanded] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
 
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+  const curMonthPrefix = `${curYear}-${String(curMonth).padStart(2, '0')}`;
+  const curMonthLabel = `${curYear}年${curMonth}月`;
+  const shortMonthLabel = `${curMonth}月`;
   const monthlyBudgetCents = settings?.monthlyBudgetCents || 800000;
 
-  const weekRange = useMemo(() => {
-    const anchorDay = selectedDay || new Date().getDate();
-    return getWeekRange(year, month, anchorDay);
-  }, [year, month, selectedDay]);
+  const curWeekRange = useMemo(() => getWeekRange(curYear, curMonth, curDay), [curYear, curMonth, curDay]);
 
-  const periodLabel = useMemo(() => {
-    if (periodMode === 'week') {
-      const s = weekRange.start;
-      const e = weekRange.end;
-      return `${s.getMonth() + 1}月${s.getDate()}日 – ${e.getMonth() + 1}月${e.getDate()}日`;
-    }
-    if (periodMode === 'year') return `${year}年`;
-    return `${year}年${month}月`;
-  }, [periodMode, year, month, weekRange]);
+  const monthTxs = useMemo(
+    () => transactions.filter((t) => t.date.startsWith(curMonthPrefix)),
+    [transactions, curMonthPrefix]
+  );
 
-  const periodTxs = useMemo(() => {
-    return transactions.filter((t) => {
-      if (periodMode === 'year') return t.date.startsWith(`${year}-`);
-      if (periodMode === 'week') return t.date >= weekRange.startIso && t.date <= weekRange.endIso;
-      return t.date.startsWith(`${year}-${String(month).padStart(2, '0')}`);
-    });
-  }, [transactions, periodMode, year, month, weekRange]);
+  const weekTxs = useMemo(
+    () => transactions.filter((t) => t.date >= curWeekRange.startIso && t.date <= curWeekRange.endIso),
+    [transactions, curWeekRange]
+  );
 
-  const expenseTxs = useMemo(() => periodTxs.filter((t) => t.type === 'expense'), [periodTxs]);
-  const incomeTxs = useMemo(() => periodTxs.filter((t) => t.type === 'income'), [periodTxs]);
-  const focusTxs = flowFocus === 'expense' ? expenseTxs : incomeTxs;
+  const monthExpenseTxs = useMemo(() => monthTxs.filter((t) => t.type === 'expense'), [monthTxs]);
+  const monthIncomeTxs = useMemo(() => monthTxs.filter((t) => t.type === 'income'), [monthTxs]);
+  const focusMonthTxs = kpiFlow === 'expense' ? monthExpenseTxs : monthIncomeTxs;
 
-  const totalExpenseCents = useMemo(() => expenseTxs.reduce((s, t) => s + t.baseAmountCents, 0), [expenseTxs]);
-  const totalIncomeCents = useMemo(() => incomeTxs.reduce((s, t) => s + t.baseAmountCents, 0), [incomeTxs]);
+  const totalExpenseCents = useMemo(() => monthExpenseTxs.reduce((s, t) => s + t.baseAmountCents, 0), [monthExpenseTxs]);
+  const totalIncomeCents = useMemo(() => monthIncomeTxs.reduce((s, t) => s + t.baseAmountCents, 0), [monthIncomeTxs]);
   const netBalanceCents = totalIncomeCents - totalExpenseCents;
-  const focusTotalCents = flowFocus === 'expense' ? totalExpenseCents : totalIncomeCents;
+  const focusTotalCents = kpiFlow === 'expense' ? totalExpenseCents : totalIncomeCents;
 
-  const daysDivisor = useMemo(() => {
-    const now = new Date();
-    const todayStr = formatDateIso(now);
-    if (periodMode === 'week') {
-      if (todayStr >= weekRange.startIso && todayStr <= weekRange.endIso) return ((now.getDay() + 6) % 7) + 1;
-      return 7;
-    }
-    if (periodMode === 'year') return 365;
-    if (now.getFullYear() === year && now.getMonth() + 1 === month) return Math.max(1, now.getDate());
-    return new Date(year, month, 0).getDate();
-  }, [periodMode, year, month, weekRange]);
-
+  const daysDivisor = Math.max(1, curDay);
   const dailyAvgCents = Math.round(focusTotalCents / daysDivisor);
 
   const prevComparison = useMemo(() => {
-    let prevSum = 0;
-    let label = '';
-
-    if (periodMode === 'year') {
-      const prevPrefix = `${year - 1}-`;
-      label = `${year - 1}年同期`;
-      prevSum = transactions
-        .filter((t) => t.type === flowFocus && t.date.startsWith(prevPrefix))
-        .reduce((s, t) => s + t.baseAmountCents, 0);
-    } else if (periodMode === 'week') {
-      const prevStart = new Date(weekRange.start.getFullYear(), weekRange.start.getMonth(), weekRange.start.getDate() - 7);
-      const prevEnd = new Date(prevStart.getFullYear(), prevStart.getMonth(), prevStart.getDate() + daysDivisor - 1);
-      const prevStartIso = formatDateIso(prevStart);
-      const prevEndIso = formatDateIso(prevEnd);
-      label = `${prevStart.getMonth() + 1}/${prevStart.getDate()}–${prevEnd.getMonth() + 1}/${prevEnd.getDate()}`;
-      prevSum = transactions
-        .filter((t) => t.type === flowFocus && t.date >= prevStartIso && t.date <= prevEndIso)
-        .reduce((s, t) => s + t.baseAmountCents, 0);
-    } else {
-      const prevM = new Date(year, month - 2, 1);
-      const prevPrefix = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, '0')}-`;
-      label = `${prevM.getMonth() + 1}月1日–${prevM.getMonth() + 1}月${daysDivisor}日`;
-      prevSum = transactions
-        .filter((t) => t.type === flowFocus && t.date.startsWith(prevPrefix) && Number(t.date.slice(8, 10)) <= daysDivisor)
-        .reduce((s, t) => s + t.baseAmountCents, 0);
-    }
+    const prevM = new Date(curYear, curMonth - 2, 1);
+    const prevPrefix = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, '0')}-`;
+    const label = `${prevM.getMonth() + 1}月1日–${prevM.getMonth() + 1}月${daysDivisor}日`;
+    const prevSum = transactions
+      .filter((t) => t.type === kpiFlow && t.date.startsWith(prevPrefix) && Number(t.date.slice(8, 10)) <= daysDivisor)
+      .reduce((s, t) => s + t.baseAmountCents, 0);
 
     const delta = focusTotalCents - prevSum;
     let headline = '— 持平';
@@ -133,7 +89,7 @@ export function DashboardView() {
       headline = delta > 0 ? `↑ ${pct}%` : `↓ ${pct}%`;
     }
     return { delta, headline, label };
-  }, [transactions, periodMode, year, month, weekRange, daysDivisor, flowFocus, focusTotalCents]);
+  }, [transactions, curYear, curMonth, daysDivisor, kpiFlow, focusTotalCents]);
 
   const fmtDisp = (cnyCents: number) => fmtCents(convertCnyToDisplay(cnyCents), displayCurrency, { masked: privacyMask });
 
@@ -162,17 +118,9 @@ export function DashboardView() {
     0
   );
 
-  const now = new Date();
-  const curMonthPrefix =
-    periodMode === 'year'
-      ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      : `${year}-${String(month).padStart(2, '0')}`;
-  const monthExpenseForBudget = transactions
-    .filter((t) => t.type === 'expense' && t.date.startsWith(curMonthPrefix))
-    .reduce((s, t) => s + t.baseAmountCents, 0);
-  const budgetPct = Math.min(100, monthlyBudgetCents > 0 ? Math.round((monthExpenseForBudget / monthlyBudgetCents) * 100) : 0);
-  const budgetLeft = monthlyBudgetCents - monthExpenseForBudget;
-  const remainingDaysInMonth = Math.max(1, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1);
+  const budgetPct = Math.min(100, monthlyBudgetCents > 0 ? Math.round((totalExpenseCents / monthlyBudgetCents) * 100) : 0);
+  const budgetLeft = monthlyBudgetCents - totalExpenseCents;
+  const remainingDaysInMonth = Math.max(1, new Date(curYear, curMonth, 0).getDate() - curDay + 1);
   const dailyAllowanceCents = Math.max(0, Math.round(budgetLeft / remainingDaysInMonth));
 
   const recentTxs = useMemo(
@@ -206,90 +154,22 @@ export function DashboardView() {
     <section className="space-y-5 lg:space-y-6 view-enter">
       <TicketDeckCard />
 
-      {/* Sticky Period & Flow Control Bar */}
-      <div className="sticky top-[calc(3.25rem+var(--safe-top))] desk:top-3 z-20 glass-card rounded-[18px] p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col desk:flex-row desk:items-center desk:justify-between gap-2.5">
-        <div ref={calAnchorRef} className="flex items-center justify-between desk:justify-start gap-2 relative">
-          <button
-            type="button"
-            onClick={() => stepPeriod(-1)}
-            className="w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center text-sub shrink-0"
-            title="上一周期"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCalOpen((o) => !o)}
-            className="px-3 py-1 rounded-[10px] hover:bg-[var(--hover-bg)] font-serif-display text-[20px] sm:text-[24px] font-semibold text-main tabular-nums transition whitespace-nowrap"
-          >
-            {periodLabel}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => stepPeriod(1)}
-            className="w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center text-sub shrink-0"
-            title="下一周期"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-
-          <CalendarPopover open={calOpen} onClose={() => setCalOpen(false)} anchorRef={calAnchorRef} />
-        </div>
-
-        <div className="grid grid-cols-2 desk:flex items-center gap-2">
-          <div className="segmented-track grid grid-cols-3 text-xs font-medium">
-            {(['week', 'month', 'year'] as PeriodMode[]).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() =>
-                  setPeriod({
-                    periodMode: g,
-                    selectedDay: g === 'week' ? selectedDay || new Date().getDate() : null,
-                  })
-                }
-                className={`segmented-pill px-3 py-1.5 ${periodMode === g ? 'active' : ''}`}
-              >
-                {g === 'week' ? '周' : g === 'month' ? '月' : '年'}
-              </button>
-            ))}
-          </div>
-
-          <div className="segmented-track grid grid-cols-2 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setFlowFocus('expense')}
-              className={`segmented-pill px-4 py-1.5 ${flowFocus === 'expense' ? 'active-solid' : ''}`}
-            >
-              支出
-            </button>
-            <button
-              type="button"
-              onClick={() => setFlowFocus('income')}
-              className={`segmented-pill px-4 py-1.5 ${flowFocus === 'income' ? 'active-solid' : ''}`}
-            >
-              收入
-            </button>
-          </div>
-        </div>
-      </div>
-
       <DashboardKpiCard
-        flowFocus={flowFocus}
-        periodMode={periodMode}
-        focusTotalCents={focusTotalCents}
-        totalIncomeCents={totalIncomeCents}
+        monthLabel={shortMonthLabel}
+        kpiFlow={kpiFlow}
+        onSelectKpiFlow={setKpiFlow}
         totalExpenseCents={totalExpenseCents}
+        totalIncomeCents={totalIncomeCents}
         netBalanceCents={netBalanceCents}
+        expenseCount={monthExpenseTxs.length}
+        incomeCount={monthIncomeTxs.length}
         dailyAvgCents={dailyAvgCents}
         daysDivisor={daysDivisor}
         prevComparison={prevComparison}
-        focusCount={focusTxs.length}
+        focusCount={focusMonthTxs.length}
         budgetPct={budgetPct}
         budgetLeft={budgetLeft}
-        monthExpenseForBudget={monthExpenseForBudget}
+        monthExpenseForBudget={totalExpenseCents}
         monthlyBudgetCents={monthlyBudgetCents}
         dailyAllowanceCents={dailyAllowanceCents}
         budgetExpanded={budgetExpanded}
@@ -322,12 +202,8 @@ export function DashboardView() {
       />
 
       <DashboardRhythmSection
-        periodMode={periodMode}
-        flowFocus={flowFocus}
-        year={year}
-        month={month}
-        weekRange={weekRange}
-        focusTxs={focusTxs}
+        weekRange={curWeekRange}
+        weekTxs={weekTxs}
         catMap={catMap}
         displayCurrency={displayCurrency}
         convertCnyToDisplay={convertCnyToDisplay}
@@ -338,9 +214,8 @@ export function DashboardView() {
 
       <div className="space-y-6">
         <DashboardCategorySection
-          periodLabel={periodLabel}
-          flowFocus={flowFocus}
-          focusTxs={focusTxs}
+          periodLabel={curMonthLabel}
+          monthTxs={monthTxs}
           catMap={catMap}
           accMap={accMap}
           privacyMask={privacyMask}

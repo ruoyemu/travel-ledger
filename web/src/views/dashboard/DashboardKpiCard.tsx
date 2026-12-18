@@ -1,12 +1,12 @@
-import type { PeriodMode } from '../../context/AppContext';
-
 export function DashboardKpiCard({
-  flowFocus,
-  periodMode,
-  focusTotalCents,
-  totalIncomeCents,
+  monthLabel,
+  kpiFlow,
+  onSelectKpiFlow,
   totalExpenseCents,
+  totalIncomeCents,
   netBalanceCents,
+  expenseCount,
+  incomeCount,
   dailyAvgCents,
   daysDivisor,
   prevComparison,
@@ -23,12 +23,14 @@ export function DashboardKpiCard({
   fmtDisp,
   onToggleBudget,
 }: {
-  flowFocus: 'expense' | 'income';
-  periodMode: PeriodMode;
-  focusTotalCents: number;
-  totalIncomeCents: number;
+  monthLabel: string;
+  kpiFlow: 'expense' | 'income';
+  onSelectKpiFlow: (next: 'expense' | 'income') => void;
   totalExpenseCents: number;
+  totalIncomeCents: number;
   netBalanceCents: number;
+  expenseCount: number;
+  incomeCount: number;
   dailyAvgCents: number;
   daysDivisor: number;
   prevComparison: { headline: string; label: string };
@@ -45,52 +47,108 @@ export function DashboardKpiCard({
   fmtDisp: (cnyCents: number) => string;
   onToggleBudget: () => void;
 }) {
+  const expenseActive = kpiFlow === 'expense';
+  const incomeActive = kpiFlow === 'income';
+
   return (
     <div className="glass-card rounded-[20px] overflow-hidden spring-enter">
-      <div className="grid grid-cols-1 desk:grid-cols-[1.45fr_1fr_1fr_1fr] divide-y desk:divide-y-0 desk:divide-x divide-hairline">
-        <div className="bg-accent text-white px-5 py-4 sm:px-6 sm:py-5 flex flex-col justify-between min-h-[112px]">
-          <div className="text-xs font-medium text-white/85">
-            {flowFocus === 'expense' ? '本期支出' : '本期收入'}
+      {/* Top Row: 本月支出 & 本月收入 split 50/50 at the exact same size scale as 日均 below */}
+      <div className="grid grid-cols-2 divide-x divide-hairline">
+        <button
+          type="button"
+          onClick={() => onSelectKpiFlow('expense')}
+          className={`relative text-left px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between transition cursor-pointer ${
+            expenseActive ? 'bg-accent text-white' : 'hover:bg-[var(--hover-bg)] text-main'
+          }`}
+        >
+          <div
+            className={`text-[11px] sm:text-xs font-medium flex items-center justify-between gap-1 ${
+              expenseActive ? 'text-white/85' : 'text-sub'
+            }`}
+          >
+            <span className="truncate">本月支出</span>
+            <span className="tabular-nums opacity-80 shrink-0">{monthLabel}</span>
           </div>
-          <div className="text-[26px] sm:text-[30px] font-bold tabular-nums leading-tight mt-1">
-            {fmtDisp(focusTotalCents)}
+          <div
+            className={`text-base sm:text-2xl font-bold tabular-nums mt-1.5 truncate ${
+              expenseActive ? 'text-white' : 'text-expense'
+            }`}
+          >
+            {fmtDisp(totalExpenseCents)}
           </div>
-          <div className="text-xs text-white/85 mt-2 tabular-nums">
-            {flowFocus === 'expense'
-              ? `收入 ${fmtDisp(totalIncomeCents)} · 结余 ${fmtDisp(netBalanceCents)}`
-              : `支出 ${fmtDisp(totalExpenseCents)} · 结余 ${fmtDisp(netBalanceCents)}`}
+          <div
+            className={`text-[11px] mt-1.5 leading-snug truncate tabular-nums ${
+              expenseActive ? 'text-white/80' : 'text-dim'
+            }`}
+          >
+            结余 {fmtDisp(netBalanceCents)} · {expenseCount} 笔
           </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectKpiFlow('income')}
+          className={`relative text-left px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between transition cursor-pointer ${
+            incomeActive ? 'bg-[var(--income)] text-white' : 'hover:bg-[var(--hover-bg)] text-main'
+          }`}
+        >
+          <div
+            className={`text-[11px] sm:text-xs font-medium flex items-center justify-between gap-1 ${
+              incomeActive ? 'text-white/85' : 'text-sub'
+            }`}
+          >
+            <span className="truncate">本月收入</span>
+            <span className="tabular-nums opacity-80 shrink-0">{monthLabel}</span>
+          </div>
+          <div
+            className={`text-base sm:text-2xl font-bold tabular-nums mt-1.5 truncate ${
+              incomeActive ? 'text-white' : 'text-income'
+            }`}
+          >
+            {fmtDisp(totalIncomeCents)}
+          </div>
+          <div
+            className={`text-[11px] mt-1.5 leading-snug truncate tabular-nums ${
+              incomeActive ? 'text-white/80' : 'text-dim'
+            }`}
+          >
+            本月入账 · {incomeCount} 笔
+          </div>
+        </button>
+      </div>
+
+      {/* Second Row: 日均 | 较上月同期 | 记录笔数 */}
+      <div className="grid grid-cols-3 divide-x divide-hairline border-t border-hairline">
+        <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
+          <div className="text-[11px] sm:text-xs font-medium text-sub">
+            {expenseActive ? '日均支出' : '日均收入'}
+          </div>
+          <div className="text-base sm:text-2xl font-bold tabular-nums text-main mt-1.5 truncate">
+            {fmtDisp(dailyAvgCents)}
+          </div>
+          <div className="text-[11px] text-dim mt-1.5 leading-snug">按 {daysDivisor} 个自然日</div>
         </div>
 
-        <div className="grid grid-cols-3 desk:contents divide-x divide-hairline">
-          <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
-            <div className="text-[11px] sm:text-xs font-medium text-sub">日均</div>
-            <div className="text-base sm:text-2xl font-bold tabular-nums text-main mt-1.5 truncate">
-              {fmtDisp(dailyAvgCents)}
-            </div>
-            <div className="text-[11px] text-dim mt-1.5 leading-snug">按 {daysDivisor} 个自然日</div>
+        <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
+          <div className="text-[11px] sm:text-xs font-medium text-sub">较上月同期</div>
+          <div className="font-serif-display text-base sm:text-2xl font-semibold text-main mt-1.5 truncate">
+            {prevComparison.headline}
           </div>
+          <div className="text-[11px] text-dim mt-1.5 leading-snug truncate">{prevComparison.label}</div>
+        </div>
 
-          <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
-            <div className="text-[11px] sm:text-xs font-medium text-sub">
-              {periodMode === 'week' ? '较上周同期' : periodMode === 'year' ? '较上年同期' : '较上月同期'}
-            </div>
-            <div className="font-serif-display text-base sm:text-2xl font-semibold text-main mt-1.5 truncate">
-              {prevComparison.headline}
-            </div>
-            <div className="text-[11px] text-dim mt-1.5 leading-snug truncate">{prevComparison.label}</div>
+        <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
+          <div className="text-[11px] sm:text-xs font-medium text-sub">记录笔数</div>
+          <div className="font-serif-display text-base sm:text-2xl font-semibold tabular-nums text-main mt-1.5">
+            {focusCount}
           </div>
-
-          <div className="px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between">
-            <div className="text-[11px] sm:text-xs font-medium text-sub">记录笔数</div>
-            <div className="font-serif-display text-base sm:text-2xl font-semibold tabular-nums text-main mt-1.5">
-              {focusCount}
-            </div>
-            <div className="text-[11px] text-dim mt-1.5 leading-snug">本期有效账目</div>
+          <div className="text-[11px] text-dim mt-1.5 leading-snug">
+            {expenseActive ? '本月支出账目' : '本月收入账目'}
           </div>
         </div>
       </div>
 
+      {/* Monthly Budget Bar */}
       <div
         onClick={onToggleBudget}
         className="cursor-pointer border-t border-hairline px-4 py-3 sm:px-5 sm:py-3.5 bg-[rgba(var(--card-rgb),0.55)] hover:bg-[var(--hover-bg)] transition"
@@ -130,9 +188,7 @@ export function DashboardKpiCard({
 
       {budgetExpanded && (
         <div className="border-t border-hairline px-4 py-3 sm:px-5 bg-[var(--surface-subtle)]/55 flex flex-wrap items-center justify-between gap-2.5">
-          <span className="text-xs text-sub tabular-nums">
-            当前月度总预算：{fmtDisp(monthlyBudgetCents)}
-          </span>
+          <span className="text-xs text-sub tabular-nums">当前月度总预算：{fmtDisp(monthlyBudgetCents)}</span>
           <div className="flex items-center gap-2">
             <input
               type="number"

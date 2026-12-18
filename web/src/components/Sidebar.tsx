@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { startTransition, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Archive,
   Briefcase,
@@ -85,26 +85,29 @@ export function SidebarAndNav({
   ];
 
   const mobileDockRef = useRef<HTMLElement | null>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
   const dockSwipeRef = useRef<{
     active: boolean;
     pointerId: number;
     startX: number;
     moved: boolean;
     lastProgress: number;
+    lastIdx: number;
   }>({
     active: false,
     pointerId: -1,
     startX: 0,
     moved: false,
     lastProgress: 0,
+    lastIdx: -1,
   });
   const suppressDockClickRef = useRef(false);
-  const [dockScrubProgress, setDockScrubProgress] = useState<number | null>(null);
+  const [isScrubbingDock, setIsScrubbingDock] = useState(false);
+  const [scrubIdx, setScrubIdx] = useState<number | null>(null);
 
   const activePrimaryIdx = primaryNav.findIndex((item) => item.id === currentView);
-  const isScrubbingDock = dockScrubProgress !== null;
-  const pillProgress = isScrubbingDock ? dockScrubProgress : activePrimaryIdx;
-  const highlightedDockIdx = isScrubbingDock ? Math.round(dockScrubProgress) : activePrimaryIdx;
+  const pillProgress = isScrubbingDock ? dockSwipeRef.current.lastProgress : activePrimaryIdx;
+  const highlightedDockIdx = isScrubbingDock && scrubIdx !== null ? scrubIdx : activePrimaryIdx;
 
   const computeContinuousDockProgress = (clientX: number): number => {
     const rect = mobileDockRef.current?.getBoundingClientRect();
@@ -115,13 +118,32 @@ export function SidebarAndNav({
     return Math.max(0, Math.min(primaryNav.length - 1, raw));
   };
 
+  const switchDockModuleLive = (targetIdx: number) => {
+    const target = primaryNav[targetIdx];
+    if (!target) return;
+    setScrubIdx(targetIdx);
+    startTransition(() => {
+      setCurrentView(target.id);
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(6);
+      } catch {
+        // ignore unsupported haptics
+      }
+    }
+  };
+
   const handleDockPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    const initialProgress = activePrimaryIdx >= 0 ? activePrimaryIdx : computeContinuousDockProgress(e.clientX);
     dockSwipeRef.current = {
       active: true,
       pointerId: e.pointerId,
       startX: e.clientX,
       moved: false,
-      lastProgress: activePrimaryIdx >= 0 ? activePrimaryIdx : computeContinuousDockProgress(e.clientX),
+      lastProgress: initialProgress,
+      lastIdx: activePrimaryIdx,
     };
   };
 
@@ -130,17 +152,30 @@ export function SidebarAndNav({
     if (!st.active || st.pointerId !== e.pointerId) return;
     if (!st.moved && Math.abs(e.clientX - st.startX) < 6) return;
 
+    const nextProgress = computeContinuousDockProgress(e.clientX);
+    st.lastProgress = nextProgress;
+
     if (!st.moved) {
       st.moved = true;
+      setIsScrubbingDock(true);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
         // ignore
       }
     }
-    const nextProgress = computeContinuousDockProgress(e.clientX);
-    st.lastProgress = nextProgress;
-    setDockScrubProgress(nextProgress);
+
+    // Update sliding pill directly on GPU layer for stutter-free tracking
+    if (pillRef.current) {
+      pillRef.current.style.transform = `translate3d(${nextProgress * 100}%, 0, 0)`;
+    }
+
+    // Immediately switch view as the slider enters another module
+    const targetIdx = Math.max(0, Math.min(primaryNav.length - 1, Math.round(nextProgress)));
+    if (targetIdx !== st.lastIdx) {
+      st.lastIdx = targetIdx;
+      switchDockModuleLive(targetIdx);
+    }
   };
 
   const handleDockPointerEnd = (e: ReactPointerEvent<HTMLElement>) => {
@@ -158,7 +193,8 @@ export function SidebarAndNav({
     } catch {
       // ignore
     }
-    setDockScrubProgress(null);
+    setIsScrubbingDock(false);
+    setScrubIdx(null);
     if (hadMoved) {
       const targetIdx = Math.max(0, Math.min(primaryNav.length - 1, Math.round(finalProgress)));
       const target = primaryNav[targetIdx];
@@ -379,13 +415,14 @@ export function SidebarAndNav({
             {/* Continuous Sliding Active Pill Indicator */}
             {pillProgress >= 0 && (
               <span
+                ref={pillRef}
                 aria-hidden="true"
                 style={{
                   width: 'calc((100% - 12px) / 4)',
                   transform: `translate3d(${pillProgress * 100}%, 0, 0)`,
                   transition: isScrubbingDock
                     ? 'none'
-                    : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
                   willChange: 'transform',
                 }}
                 className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-accent-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"

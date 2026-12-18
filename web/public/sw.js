@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-ledger-shell-is-2.3.0';
+const CACHE_NAME = 'travel-ledger-shell-is-2.3.2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -57,7 +57,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML navigations & other same-origin files -> network-first with offline cache fallback
+  // HTML navigations -> stale-while-revalidate for instant cold boot on flaky networks
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match('/index.html').then((cached) => {
+          const networkPromise = fetch(request)
+            .then((res) => {
+              if (res.ok) {
+                cache.put('/index.html', res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached);
+          return cached || networkPromise;
+        })
+      )
+    );
+    return;
+  }
+
+  // Other same-origin files -> network-first with cache fallback
   event.respondWith(
     fetch(request)
       .then((res) => {
@@ -67,8 +87,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() =>
-        caches.match(request).then((matched) => matched || (request.mode === 'navigate' ? caches.match('/index.html') : undefined))
-      )
+      .catch(() => caches.match(request))
   );
 });

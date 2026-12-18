@@ -8,46 +8,10 @@ import {
   type UnifiedHealthEntry,
 } from '../components/TearableHealthTicket';
 import { useApp } from '../context/AppContext';
-import { daysBetweenIso, subscriptionMonthlyCents, todayIso } from '../utils/format';
+import { subscriptionMonthlyCents, todayIso } from '../utils/format';
+import { buildHealthEntryMeta, HealthCalendarCard, toUnifiedHealthEntries } from './HealthCalendarCard';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
 import { HealthTrashSection } from './HealthTrashSection';
-import type { LoanItem, PlannedExpenseItem, SubscriptionItem } from '../../../shared/types';
-
-function toUnifiedEntries(
-  plans: PlannedExpenseItem[],
-  subs: SubscriptionItem[],
-  loans: LoanItem[]
-): UnifiedHealthEntry[] {
-  return [
-    ...plans.map((p): UnifiedHealthEntry => ({
-      kind: 'plan',
-      id: p.id,
-      date: p.targetDate,
-      title: p.title,
-      color: HEALTH_ENTRY_COLORS.plan,
-      badge: '计划',
-      data: p,
-    })),
-    ...subs.map((s): UnifiedHealthEntry => ({
-      kind: 'sub',
-      id: s.id,
-      date: s.nextDate,
-      title: s.name,
-      color: HEALTH_ENTRY_COLORS.sub,
-      badge: '订阅',
-      data: s,
-    })),
-    ...loans.map((l): UnifiedHealthEntry => ({
-      kind: 'loan',
-      id: l.id,
-      date: l.date,
-      title: `${l.person} · ${l.direction === 'lend' ? '借出' : '借入'}`,
-      color: l.direction === 'lend' ? HEALTH_ENTRY_COLORS.lend : HEALTH_ENTRY_COLORS.borrow,
-      badge: l.direction === 'lend' ? '借出' : '借入',
-      data: l,
-    })),
-  ];
-}
 
 export function HealthView() {
   const {
@@ -77,7 +41,11 @@ export function HealthView() {
     showToast,
   } = useApp();
 
+  const now = new Date();
   const [kindFilter, setKindFilter] = useState<'all' | 'plan' | 'sub' | 'loan'>('all');
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showTrash, setShowTrash] = useState(false);
   const [currencyPanelOpen, setCurrencyPanelOpen] = useState(false);
   const [paidSubIds, setPaidSubIds] = useState<string[]>([]);
@@ -103,19 +71,38 @@ export function HealthView() {
     .reduce((s, l) => s + convertToDisplay(l.amountCents, l.currency), 0);
 
   const allEntries = useMemo<UnifiedHealthEntry[]>(
-    () => toUnifiedEntries(plannedExpenses, subscriptions, loans).sort((a, b) => a.date.localeCompare(b.date)),
+    () => toUnifiedHealthEntries(plannedExpenses, subscriptions, loans).sort((a, b) => a.date.localeCompare(b.date)),
     [plannedExpenses, subscriptions, loans]
   );
 
-  const visibleEntries = useMemo(
+  const kindEntries = useMemo(
     () => (kindFilter === 'all' ? allEntries : allEntries.filter((e) => e.kind === kindFilter)),
     [allEntries, kindFilter]
   );
 
+  const visibleEntries = useMemo(
+    () => (selectedDate ? kindEntries.filter((e) => e.date === selectedDate) : kindEntries),
+    [kindEntries, selectedDate]
+  );
+
   const allTrashed = useMemo<UnifiedHealthEntry[]>(
-    () => toUnifiedEntries(trashedPlans, trashedSubscriptions, trashedLoans),
+    () => toUnifiedHealthEntries(trashedPlans, trashedSubscriptions, trashedLoans),
     [trashedPlans, trashedSubscriptions, trashedLoans]
   );
+
+  const handleStepCalMonth = (delta: number) => {
+    const d = new Date(calYear, calMonth - 1 + delta, 1);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth() + 1);
+    setSelectedDate(null);
+  };
+
+  const handleResetCalToday = () => {
+    const t = new Date();
+    setCalYear(t.getFullYear());
+    setCalMonth(t.getMonth() + 1);
+    setSelectedDate(null);
+  };
 
   async function handleExecutePlan(id: string) {
     if (isDemoMode) {
@@ -341,21 +328,21 @@ export function HealthView() {
             <div className="grid grid-cols-3 sm:flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => openPlanModal(today)}
+                onClick={() => openPlanModal(selectedDate || today)}
                 className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" style={{ color: HEALTH_ENTRY_COLORS.plan }} /> 计划
               </button>
               <button
                 type="button"
-                onClick={() => openSubModal(today)}
+                onClick={() => openSubModal(selectedDate || today)}
                 className="pressable px-3 h-9 rounded-[10px] btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" style={{ color: HEALTH_ENTRY_COLORS.sub }} /> 订阅
               </button>
               <button
                 type="button"
-                onClick={() => openLoanModal(today)}
+                onClick={() => openLoanModal(selectedDate || today)}
                 className="pressable px-3.5 h-9 rounded-[10px] btn-accent text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> 借款
@@ -397,30 +384,47 @@ export function HealthView() {
           onEmptyTrash={() => void handleEmptyTrash()}
         />
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <h2 className="font-serif-display text-lg font-semibold text-main truncate">
-                {kindFilter === 'plan'
-                  ? '待办计划票根'
-                  : kindFilter === 'sub'
-                    ? '周期订阅票根'
-                    : kindFilter === 'loan'
-                      ? '借贷往来票根'
-                      : '全部财务事项'}
-              </h2>
-              <span className="text-xs text-dim tabular-nums shrink-0">共 {visibleEntries.length} 条记录</span>
+        <div className="space-y-4">
+          <HealthCalendarCard
+            entries={kindEntries}
+            calYear={calYear}
+            calMonth={calMonth}
+            today={today}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            onStepMonth={handleStepCalMonth}
+            onResetToday={handleResetCalToday}
+          />
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <h2 className="font-serif-display text-lg font-semibold text-main truncate">
+                  {selectedDate
+                    ? `${selectedDate} 事项`
+                    : kindFilter === 'plan'
+                      ? '待办计划票根'
+                      : kindFilter === 'sub'
+                        ? '周期订阅票根'
+                        : kindFilter === 'loan'
+                          ? '借贷往来票根'
+                          : '全部财务事项'}
+                </h2>
+                <span className="text-xs text-dim tabular-nums shrink-0">共 {visibleEntries.length} 条记录</span>
+              </div>
+              {(kindFilter !== 'all' || selectedDate !== null) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKindFilter('all');
+                    setSelectedDate(null);
+                  }}
+                  className="btn-secondary px-2.5 py-1 rounded-[8px] text-xs font-medium shrink-0"
+                >
+                  查看全部
+                </button>
+              )}
             </div>
-            {kindFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setKindFilter('all')}
-                className="btn-secondary px-2.5 py-1 rounded-[8px] text-xs font-medium shrink-0"
-              >
-                查看全部
-              </button>
-            )}
-          </div>
 
           {visibleEntries.length === 0 ? (
             <div className="glass-card rounded-[20px] py-12 px-4 text-center space-y-2">
@@ -430,34 +434,17 @@ export function HealthView() {
           ) : (
             <div className="space-y-3">
               {visibleEntries.map((entry) => {
-                const isCompleted =
-                  (entry.kind === 'plan' && entry.data.done) ||
-                  (entry.kind === 'loan' && entry.data.settled) ||
-                  (entry.kind === 'sub' && paidSubSet.has(entry.id));
-
-                let subtitleText = '';
-                let noteText = '';
-                let onPrimaryAction: (() => void) | null = null;
-
-                if (entry.kind === 'plan') {
-                  const p = entry.data;
-                  const left = daysBetweenIso(today, p.targetDate);
-                  subtitleText = `${p.targetDate} ${p.remindTime} · ${
-                    p.done ? '已完成并入账' : left === 0 ? '今天到期' : left > 0 ? `还剩 ${left} 天` : `已过 ${-left} 天`
-                  }`;
-                  noteText = p.note;
-                  onPrimaryAction = !p.done ? () => void handleExecutePlan(p.id) : () => void handleUndoPlan(p.id);
-                } else if (entry.kind === 'sub') {
-                  const s = entry.data;
-                  const isPaid = paidSubSet.has(s.id);
-                  subtitleText = `${s.cycle} · 下次 ${s.nextDate} · ${(s.accountId && accMap.get(s.accountId)?.name) || '默认账户'}${isPaid ? ' · 本期已扣款' : ''}`;
-                  onPrimaryAction = isPaid ? () => handleUndoSub(s.id) : () => void handleRecordSub(s.id);
-                } else {
-                  const l = entry.data;
-                  subtitleText = `${l.date} · ${accMap.get(l.accountId)?.name || '账户'}${l.settled ? ' · 已结清' : ''}`;
-                  noteText = l.note;
-                  onPrimaryAction = () => void handleToggleLoan(l.id);
-                }
+                const { subtitleText, noteText, isCompleted } = buildHealthEntryMeta(entry, today, accMap, paidSubSet);
+                const onPrimaryAction =
+                  entry.kind === 'plan'
+                    ? !entry.data.done
+                      ? () => void handleExecutePlan(entry.id)
+                      : () => void handleUndoPlan(entry.id)
+                    : entry.kind === 'sub'
+                      ? paidSubSet.has(entry.id)
+                        ? () => handleUndoSub(entry.id)
+                        : () => void handleRecordSub(entry.id)
+                      : () => void handleToggleLoan(entry.id);
 
                 return (
                   <TearableHealthTicket
@@ -477,6 +464,7 @@ export function HealthView() {
               })}
             </div>
           )}
+          </div>
         </div>
       )}
     </section>

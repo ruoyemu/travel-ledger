@@ -1,17 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
-import Chart from 'chart.js/auto';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chart } from '../../utils/chartSetup';
 import type { CategoryItem, CurrencyCode, ThemeId, TransactionItem } from '../../../../shared/types';
-import type { PeriodMode } from '../../context/AppContext';
 import { fmtCents, formatDateIso } from '../../utils/format';
 import { DynamicIcon } from '../../utils/icons';
 
 export function DashboardRhythmSection({
-  periodMode,
-  flowFocus,
-  year,
-  month,
   weekRange,
-  focusTxs,
+  weekTxs,
   catMap,
   displayCurrency,
   convertCnyToDisplay,
@@ -19,16 +14,12 @@ export function DashboardRhythmSection({
   theme,
   fmtDisp,
 }: {
-  periodMode: PeriodMode;
-  flowFocus: 'expense' | 'income';
-  year: number;
-  month: number;
   weekRange: {
     startIso: string;
     endIso: string;
     days: Array<{ iso: string; weekdayLabel: string }>;
   };
-  focusTxs: TransactionItem[];
+  weekTxs: TransactionItem[];
   catMap: Map<string, CategoryItem>;
   displayCurrency: CurrencyCode;
   convertCnyToDisplay: (cnyCents: number) => number;
@@ -36,59 +27,18 @@ export function DashboardRhythmSection({
   theme?: ThemeId;
   fmtDisp: (cnyCents: number) => string;
 }) {
+  const [flowFocus, setFlowFocus] = useState<'expense' | 'income'>('expense');
   const rhythmCanvasRef = useRef<HTMLCanvasElement>(null);
   const rhythmChartRef = useRef<Chart | null>(null);
 
-  const periodRhythmBars = useMemo(() => {
-    const now = new Date();
-    const todayStr = formatDateIso(now);
+  const focusTxs = useMemo(
+    () => weekTxs.filter((t) => t.type === flowFocus),
+    [weekTxs, flowFocus]
+  );
+
+  const weeklyRhythm = useMemo(() => {
+    const todayStr = formatDateIso(new Date());
     const flowWord = flowFocus === 'income' ? '收入' : '支出';
-
-    if (periodMode === 'year') {
-      const cols = Array.from({ length: 12 }, (_, idx) => {
-        const m = idx + 1;
-        const prefix = `${year}-${String(m).padStart(2, '0')}`;
-        const cents = focusTxs.filter((t) => t.date.startsWith(prefix)).reduce((s, t) => s + t.baseAmountCents, 0);
-        return {
-          key: prefix,
-          shortLabel: `${m}月`,
-          fullLabel: `${year}年${m}月`,
-          cents,
-          isCurrent: now.getFullYear() === year && now.getMonth() + 1 === m,
-        };
-      });
-      return { title: `${year}年${flowWord}节奏`, cols, total: cols.reduce((s, c) => s + c.cents, 0) };
-    }
-
-    if (periodMode === 'month') {
-      const daysInMonth = new Date(year, month, 0).getDate();
-      const ranges = [
-        { start: 1, end: 6, label: '1-6日' },
-        { start: 7, end: 12, label: '7-12日' },
-        { start: 13, end: 18, label: '13-18日' },
-        { start: 19, end: 24, label: '19-24日' },
-        { start: 25, end: daysInMonth, label: `25-${daysInMonth}日` },
-      ];
-      const isCurMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
-      const curDay = now.getDate();
-      const cols = ranges.map((r) => {
-        const cents = focusTxs
-          .filter((t) => {
-            const d = Number(t.date.slice(8, 10));
-            return d >= r.start && d <= r.end;
-          })
-          .reduce((s, t) => s + t.baseAmountCents, 0);
-        return {
-          key: `${year}-${month}-${r.start}`,
-          shortLabel: r.label,
-          fullLabel: `${month}月${r.label}`,
-          cents,
-          isCurrent: isCurMonth && curDay >= r.start && curDay <= r.end,
-        };
-      });
-      return { title: `${month}月${flowWord}节奏`, cols, total: cols.reduce((s, c) => s + c.cents, 0) };
-    }
-
     const cols = weekRange.days.map((dObj) => ({
       key: dObj.iso,
       shortLabel: dObj.weekdayLabel.replace('周', ''),
@@ -96,13 +46,12 @@ export function DashboardRhythmSection({
       cents: focusTxs.filter((t) => t.date === dObj.iso).reduce((s, t) => s + t.baseAmountCents, 0),
       isCurrent: dObj.iso === todayStr,
     }));
-    const isCurWeek = todayStr >= weekRange.startIso && todayStr <= weekRange.endIso;
     return {
-      title: isCurWeek ? `本周${flowWord}节奏` : `当周${flowWord}节奏`,
+      title: `本周${flowWord}节奏`,
       cols,
       total: cols.reduce((s, c) => s + c.cents, 0),
     };
-  }, [periodMode, flowFocus, year, month, weekRange, focusTxs]);
+  }, [flowFocus, weekRange, focusTxs]);
 
   useEffect(() => {
     const canvas = rhythmCanvasRef.current;
@@ -126,7 +75,7 @@ export function DashboardRhythmSection({
       fillGrad = grad;
     }
 
-    const cols = periodRhythmBars.cols;
+    const cols = weeklyRhythm.cols;
     rhythmChartRef.current = new Chart(canvas, {
       type: 'line',
       data: {
@@ -171,7 +120,7 @@ export function DashboardRhythmSection({
             border: { display: false },
             ticks: {
               color: tickColor,
-              font: { size: periodMode === 'year' ? 10 : 11 },
+              font: { size: 11 },
               maxRotation: 0,
               autoSkip: false,
             },
@@ -200,7 +149,7 @@ export function DashboardRhythmSection({
     return () => {
       rhythmChartRef.current?.destroy();
     };
-  }, [periodRhythmBars, flowFocus, periodMode, privacyMask, displayCurrency, convertCnyToDisplay, theme]);
+  }, [weeklyRhythm, flowFocus, privacyMask, displayCurrency, convertCnyToDisplay, theme]);
 
   const topFlowItems = useMemo(() => {
     const map = new Map<string, { label: string; cents: number; count: number; color: string; icon: string }>();
@@ -231,8 +180,26 @@ export function DashboardRhythmSection({
       <div className={topFlowItems.list.length > 0 ? 'lg:col-span-6' : 'lg:col-span-12'}>
         <div className="glass-card rounded-[20px] p-5 h-full flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-sub">{periodRhythmBars.title}</span>
-            <span className="text-sm font-bold tabular-nums text-main">{fmtDisp(periodRhythmBars.total)}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold text-sub truncate">{weeklyRhythm.title}</span>
+              <span className="text-sm font-bold tabular-nums text-main shrink-0">{fmtDisp(weeklyRhythm.total)}</span>
+            </div>
+            <div className="segmented-track grid grid-cols-2 text-[11px] font-medium shrink-0">
+              <button
+                type="button"
+                onClick={() => setFlowFocus('expense')}
+                className={`segmented-pill px-2.5 py-0.5 ${flowFocus === 'expense' ? 'active-solid' : ''}`}
+              >
+                支出
+              </button>
+              <button
+                type="button"
+                onClick={() => setFlowFocus('income')}
+                className={`segmented-pill px-2.5 py-0.5 ${flowFocus === 'income' ? 'active-solid' : ''}`}
+              >
+                收入
+              </button>
+            </div>
           </div>
           <div className="relative h-[156px] w-full mt-3">
             <canvas ref={rhythmCanvasRef} />
@@ -244,7 +211,7 @@ export function DashboardRhythmSection({
         <div className="lg:col-span-6">
           <div className="glass-card rounded-[20px] p-5 h-full space-y-3">
             <div className="text-xs font-semibold text-sub">
-              {flowFocus === 'income' ? '收入主要来源' : '钱花在哪些地方'}
+              {flowFocus === 'income' ? '本周收入主要来源' : '本周钱花在哪些地方'}
             </div>
             <div className="space-y-2.5">
               {topFlowItems.list.slice(0, 4).map((item) => {

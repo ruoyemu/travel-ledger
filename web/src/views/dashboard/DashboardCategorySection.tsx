@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Chart from 'chart.js/auto';
+import { Chart } from '../../utils/chartSetup';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import type { AccountItem, CategoryItem, ThemeId, TransactionItem } from '../../../../shared/types';
 import { BillTicketStub } from '../../components/BillTicketStub';
@@ -8,8 +8,7 @@ import { DynamicIcon } from '../../utils/icons';
 
 export function DashboardCategorySection({
   periodLabel,
-  flowFocus,
-  focusTxs,
+  monthTxs,
   catMap,
   accMap,
   privacyMask,
@@ -18,8 +17,7 @@ export function DashboardCategorySection({
   openTicketDetail,
 }: {
   periodLabel: string;
-  flowFocus: 'expense' | 'income';
-  focusTxs: TransactionItem[];
+  monthTxs: TransactionItem[];
   catMap: Map<string, CategoryItem>;
   accMap: Map<string, AccountItem>;
   privacyMask: boolean;
@@ -27,10 +25,16 @@ export function DashboardCategorySection({
   fmtDisp: (cnyCents: number) => string;
   openTicketDetail: (target: TicketDetailTarget) => void;
 }) {
+  const [flowFocus, setFlowFocus] = useState<'expense' | 'income'>('expense');
   const [categoryTab, setCategoryTab] = useState<'composition' | 'detail'>('composition');
   const [detailCategoryId, setDetailCategoryId] = useState<string>('all');
   const [detailCatPickerOpen, setDetailCatPickerOpen] = useState(false);
   const [hoveredCatIdx, setHoveredCatIdx] = useState<number | null>(null);
+
+  const focusTxs = useMemo(
+    () => monthTxs.filter((tx) => tx.type === flowFocus),
+    [monthTxs, flowFocus]
+  );
 
   const donutCanvasRef = useRef<HTMLCanvasElement>(null);
   const donutChartRef = useRef<Chart | null>(null);
@@ -128,7 +132,7 @@ export function DashboardCategorySection({
 
   return (
     <div className="w-full border-t border-hairline pt-6 space-y-4">
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 min-w-0">
           <h2 className="font-serif-display text-xl font-semibold text-main shrink-0">
             {categoryTab === 'composition' ? '分类构成' : '分类明细'}
@@ -138,21 +142,46 @@ export function DashboardCategorySection({
           </span>
         </div>
 
-        <div className="segmented-track inline-flex text-xs font-medium shrink-0 ml-auto">
-          <button
-            type="button"
-            onClick={() => setCategoryTab('composition')}
-            className={`segmented-pill px-3.5 py-1.5 ${categoryTab === 'composition' ? 'active' : ''}`}
-          >
-            构成
-          </button>
-          <button
-            type="button"
-            onClick={() => setCategoryTab('detail')}
-            className={`segmented-pill px-3.5 py-1.5 ${categoryTab === 'detail' ? 'active' : ''}`}
-          >
-            明细
-          </button>
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <div className="segmented-track inline-flex text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => {
+                setFlowFocus('expense');
+                setHoveredCatIdx(null);
+              }}
+              className={`segmented-pill px-3 py-1.5 ${flowFocus === 'expense' ? 'active-solid' : ''}`}
+            >
+              支出
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFlowFocus('income');
+                setHoveredCatIdx(null);
+              }}
+              className={`segmented-pill px-3 py-1.5 ${flowFocus === 'income' ? 'active-solid' : ''}`}
+            >
+              收入
+            </button>
+          </div>
+
+          <div className="segmented-track inline-flex text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setCategoryTab('composition')}
+              className={`segmented-pill px-3 py-1.5 ${categoryTab === 'composition' ? 'active' : ''}`}
+            >
+              构成
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoryTab('detail')}
+              className={`segmented-pill px-3 py-1.5 ${categoryTab === 'detail' ? 'active' : ''}`}
+            >
+              明细
+            </button>
+          </div>
         </div>
       </div>
 

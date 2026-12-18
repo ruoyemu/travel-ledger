@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Eye, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeftRight, Plus, RefreshCw } from 'lucide-react';
 import { CURRENCY_SYMBOLS, type CurrencyCode } from '../../../shared/types';
 import { api } from '../api/client';
 import { CurrencySwitcherButton, CurrencySwitcherPanel } from '../components/CurrencySwitcherPanel';
@@ -120,16 +120,6 @@ export function AccountsView() {
             <span className="hidden sm:inline">刷新汇率</span>
           </button>
 
-          {!allRevealed && accounts.length > 0 && (
-            <button
-              type="button"
-              onClick={handleRevealAll}
-              className="btn-secondary pressable flex-1 sm:flex-none px-3 h-9 sm:h-10 rounded-[10px] sm:rounded-[11px] text-xs font-medium inline-flex items-center justify-center gap-1.5"
-            >
-              <Eye className="w-3.5 h-3.5 text-income shrink-0" />
-              <span>全部撕膜</span>
-            </button>
-          )}
           {anyRevealed && (
             <button
               type="button"
@@ -226,7 +216,7 @@ export function AccountsView() {
       {accounts.length === 0 ? (
         <div className="glass-card rounded-[20px] py-14 text-center space-y-2">
           <div className="text-sm font-semibold text-main">还没有资金账户</div>
-          <p className="text-xs text-dim">点击右上角「新增账户」添加你的银行卡或电子钱包。</p>
+          <p className="text-xs text-dim">点击上方「新增账户」添加你的银行卡或电子钱包。</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pr-4 pt-1">
