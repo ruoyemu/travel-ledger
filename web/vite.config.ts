@@ -15,14 +15,16 @@ function resolveAppVersion(): string {
   } catch {
     // fallback when building outside a git checkout
   }
-  return '2.4.0';
+  return '2.4.1';
 }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(resolveAppVersion()),
-    'import.meta.env.VITE_UPDATER_BASE_URL': JSON.stringify((process.env.VITE_UPDATER_BASE_URL || '').trim()),
+    'import.meta.env.VITE_UPDATER_BASE_URL': JSON.stringify(
+      (process.env.VITE_UPDATER_BASE_URL || 'https://travel-ledger-6n5.pages.dev/updater').trim()
+    ),
   },
   server: {
     port: 5173,
