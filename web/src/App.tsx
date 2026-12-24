@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { UpdateProvider } from './context/UpdateContext';
 import { useMobileBackNavigation } from './hooks/useMobileBackNavigation';
 import { SidebarAndNav } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
+import { UpdateOverlay } from './components/UpdateOverlay';
 import { DashboardView } from './views/DashboardView';
 
 const loadTransactionsView = () => import('./views/TransactionsView').then((m) => ({ default: m.TransactionsView }));
@@ -111,10 +113,13 @@ function AppShell() {
 export function App() {
   return (
     <AppProvider>
-      <div id="app-wallpaper" />
-      <div id="app-wallpaper-overlay" />
-      <AppShell />
-      <ToastContainer />
+      <UpdateProvider>
+        <div id="app-wallpaper" />
+        <div id="app-wallpaper-overlay" />
+        <AppShell />
+        <UpdateOverlay />
+        <ToastContainer />
+      </UpdateProvider>
     </AppProvider>
   );
 }

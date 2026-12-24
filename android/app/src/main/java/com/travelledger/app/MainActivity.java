@@ -16,8 +16,24 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(AppUpdaterPlugin.class);
+        OtaBundleStore.StartupDecision ota = OtaBundleStore.resolveStartup(this);
+        OtaBundleStore.syncCapacitorServerPath(this, ota.basePath);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        if (ota.basePath != null && getBridge() != null) {
+            if (ota.needsWatchdog) {
+                OtaBundleStore.armWatchdog(this, ota.bundleVersion, () -> {
+                    if (!isFinishing()) {
+                        recreate();
+                    }
+                });
+            }
+            if (!ota.basePath.equals(getBridge().getServerBasePath())) {
+                getBridge().setServerBasePath(ota.basePath);
+            }
+        }
 
         // Apply exact status bar & bottom navigation bar insets once on the root container
         // and consume them so the WebView never double-pads the top header bar.

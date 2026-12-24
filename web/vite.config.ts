@@ -15,13 +15,14 @@ function resolveAppVersion(): string {
   } catch {
     // fallback when building outside a git checkout
   }
-  return '2.3.2';
+  return '2.4.0';
 }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(resolveAppVersion()),
+    'import.meta.env.VITE_UPDATER_BASE_URL': JSON.stringify((process.env.VITE_UPDATER_BASE_URL || '').trim()),
   },
   server: {
     port: 5173,

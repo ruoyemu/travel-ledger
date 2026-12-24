@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-ledger-shell-is-2.3.2';
+const CACHE_NAME = 'travel-ledger-shell-is-2.4.0';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -8,6 +8,12 @@ const APP_SHELL = [
   '/icon-512.png',
   '/apple-touch-icon.png',
 ];
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -30,8 +36,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never intercept backend API / MCP endpoints
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/mcp')) {
+  // Never intercept backend API / MCP / updater proxy endpoints
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/mcp') ||
+    url.pathname.startsWith('/updater/')
+  ) {
     return;
   }
 

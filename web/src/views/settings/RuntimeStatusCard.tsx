@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Cloud,
   Database,
+  Download,
   Globe,
   HardDrive,
   RefreshCw,
@@ -13,6 +14,9 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useUpdater } from '../../context/UpdateContext';
+import { isCapacitorNative } from '../../utils/format';
+import { formatBytes, getLatestApkFallbackPageUrl } from '../../utils/appUpdater';
 import { APP_VERSION } from '../../utils/ledgerBackup';
 import { formatDateSlash, getUtcOffsetLabel, WEBHOOK_PROVIDER_NAMES, type OpsMeta } from './opsMeta';
 
@@ -28,7 +32,8 @@ export function RuntimeStatusCards({
   ops: OpsMeta;
   onJumpToWebhook: () => void;
 }) {
-  const { settings, showToast } = useApp();
+  const { settings } = useApp();
+  const { checking, nativeInfo, plan, hasUpdate, checkForUpdates, openUpdateModal } = useUpdater();
   const [checkingRuntime, setCheckingRuntime] = useState(false);
   const [dbMode, setDbMode] = useState<'local' | 'sqlite'>('local');
 
@@ -51,33 +56,41 @@ export function RuntimeStatusCards({
         window.clearTimeout(timer);
       }
 
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
-        await Promise.all(regs.map((r) => r.update().catch(() => {})));
-      }
-
-      await new Promise((r) => window.setTimeout(r, 260));
-      showToast(`已是最新构建 (${APP_VERSION})，状态已同步`, 'success');
+      await checkForUpdates({ manual: true });
     } finally {
       setCheckingRuntime(false);
     }
   }
+
+  const isBusyChecking = checkingRuntime || checking;
+  const displayVersion = nativeInfo?.isUsingOta
+    ? `IS ${nativeInfo.activeBundleVersion}`
+    : APP_VERSION;
+  const versionSubLabel = hasUpdate && plan
+    ? `发现新版本 IS ${plan.latest.version} · 点击升级`
+    : nativeInfo?.isUsingOta
+      ? `热更新生效 · 壳 v${nativeInfo.nativeVersionName}`
+      : '随行账簿';
 
   return (
     <div className="glass-card rounded-[20px] p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-serif-display text-[20px] sm:text-[22px] font-semibold text-main leading-snug">运行状态</h2>
-          <p className="text-xs text-sub mt-1">本机服务已是最新构建。「检查并刷新」会同步网页程序。</p>
+          <p className="text-xs text-sub mt-1">
+            {hasUpdate && plan
+              ? `检测到新版本 IS ${plan.latest.version}，支持软件内一键更新。`
+              : '支持自动检查 GitHub 新版本与轻量热更新。'}
+          </p>
         </div>
         <button
           type="button"
           onClick={() => void handleCheckAndRefresh()}
-          disabled={checkingRuntime}
+          disabled={isBusyChecking}
           className="btn-secondary rounded-full px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center gap-2 shrink-0 cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${checkingRuntime ? 'animate-spin' : ''}`} />
-          <span>{checkingRuntime ? '检查中...' : '检查并刷新'}</span>
+          <RefreshCw className={`w-3.5 h-3.5 ${isBusyChecking ? 'animate-spin' : ''}`} />
+          <span>{isBusyChecking ? '检查中...' : '检查更新'}</span>
         </button>
       </div>
 
@@ -110,16 +123,30 @@ export function RuntimeStatusCards({
           </div>
         </div>
 
-        <div className="rounded-[15px] bg-subtle border border-hairline p-4 flex flex-col justify-between min-h-[144px]">
+        <button
+          type="button"
+          onClick={() => (hasUpdate ? openUpdateModal() : void handleCheckAndRefresh())}
+          className={`relative rounded-[15px] bg-subtle border p-4 flex flex-col justify-between min-h-[144px] text-left transition cursor-pointer ${
+            hasUpdate ? 'border-[var(--accent)]/60' : 'border-hairline hover:border-[var(--accent)]'
+          }`}
+        >
+          {hasUpdate && (
+            <span
+              aria-label="有可用更新"
+              className="absolute top-3.5 right-3.5 w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent)]/15"
+            />
+          )}
           <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </span>
           <div className="mt-3">
             <div className="text-xs text-sub">版本</div>
-            <div className="text-[15px] font-bold text-main tabular-nums mt-0.5">{APP_VERSION}</div>
-            <div className="text-[11px] text-dim mt-1.5 leading-relaxed">随行账簿</div>
+            <div className="text-[15px] font-bold text-main tabular-nums mt-0.5">{displayVersion}</div>
+            <div className={`text-[11px] mt-1.5 leading-relaxed ${hasUpdate ? 'text-accent font-medium' : 'text-dim'}`}>
+              {versionSubLabel}
+            </div>
           </div>
-        </div>
+        </button>
 
         <div className="rounded-[15px] bg-subtle border border-hairline p-4 flex flex-col justify-between min-h-[144px]">
           <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
@@ -159,8 +186,12 @@ export function RuntimeStatusCards({
 
 export function DevicesAccessCard({ onJumpToMcp }: { onJumpToMcp: () => void }) {
   const { settings, showToast } = useApp();
+  const { latestManifest } = useUpdater();
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalonePwa, setIsStandalonePwa] = useState(false);
+  const native = isCapacitorNative();
+  const apkAsset = latestManifest?.apk;
+  const apkDownloadHref = apkAsset?.url || apkAsset?.fallbackUrl || getLatestApkFallbackPageUrl();
 
   const isHttpsDomain = useMemo(() => {
     const { protocol, hostname } = window.location;
@@ -197,6 +228,32 @@ export function DevicesAccessCard({ onJumpToMcp }: { onJumpToMcp: () => void }) 
       <h2 className="font-serif-display text-[20px] sm:text-[22px] font-semibold text-main leading-snug">设备与接入</h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {!native && (
+          <a
+            href={apkDownloadHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-[15px] bg-subtle/60 border border-hairline hover:border-[var(--accent)] p-4 sm:p-5 flex items-start gap-3.5 transition"
+          >
+            <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0 mt-0.5">
+              <Download className="w-4 h-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-semibold text-main">下载最新安卓 APK</div>
+                <span className="text-[11px] font-medium text-accent tabular-nums">
+                  {latestManifest ? `IS ${latestManifest.version}` : '直链下载'}
+                </span>
+              </div>
+              <p className="text-xs text-sub leading-relaxed">
+                {apkAsset?.size
+                  ? `官方固定签名安装包（${formatBytes(apkAsset.size)}），支持后续软件内热更新与无损覆盖升级。`
+                  : '前往下载最新固定签名安卓安装包，安装后支持应用内自动更新。'}
+              </p>
+            </div>
+          </a>
+        )}
+
         <div className="hidden desk:flex rounded-[15px] bg-subtle/60 border border-hairline p-4 sm:p-5 items-start gap-3.5">
           <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0 mt-0.5">
             <Smartphone className="w-4 h-4" />

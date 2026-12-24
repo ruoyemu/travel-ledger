@@ -72,6 +72,9 @@ export function useMobileBackNavigation() {
   const handleBackRef = useRef<() => boolean>(() => false);
 
   handleBackRef.current = () => {
+    if (typeof window.__travelLedgerCloseUpdateModal === 'function' && window.__travelLedgerCloseUpdateModal()) {
+      return true;
+    }
     if (csvModal.open) {
       closeCsvModal();
       return true;

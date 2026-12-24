@@ -12,6 +12,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { useApp, type ViewName } from '../context/AppContext';
+import { useUpdater } from '../context/UpdateContext';
 
 /** Bespoke Astral Star Emblem (星辰图标) for 「旅费账簿」 */
 function StarlightEmblem({ className = 'w-5 h-5' }: { className?: string }) {
@@ -60,6 +61,7 @@ export function SidebarAndNav({
     mcpPendingActions,
     openEntryModal,
   } = useApp();
+  const { hasUpdate } = useUpdater();
 
   const handleNavClick = (view: ViewName) => {
     if (currentView === view) {
@@ -339,11 +341,15 @@ export function SidebarAndNav({
               <Settings className="w-[17px] h-[17px] shrink-0" />
               {!collapsed && <span>整备</span>}
             </span>
-            {!collapsed && mcpPendingActions.length > 0 && (
+            {!collapsed && mcpPendingActions.length > 0 ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent text-white font-semibold tabular-nums">
                 {mcpPendingActions.length}
               </span>
-            )}
+            ) : !collapsed && hasUpdate ? (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent-soft text-accent font-semibold">
+                新版本
+              </span>
+            ) : null}
           </button>
         </div>
       </aside>
@@ -392,7 +398,7 @@ export function SidebarAndNav({
               title="账簿整备与 AI/MCP 配置"
             >
               <Settings className="w-[17px] h-[17px]" />
-              {mcpPendingActions.length > 0 && (
+              {(mcpPendingActions.length > 0 || hasUpdate) && (
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent" />
               )}
             </button>

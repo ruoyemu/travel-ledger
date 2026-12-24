@@ -45,7 +45,14 @@
    git tag v2.3.0
    git push origin v2.3.0
    ```
-   工作流会自动在 GitHub **Releases** 页面发布带 `.apk` 附件的正式下载链接。
+   工作流会自动在 GitHub **Releases** 页面发布带 `.apk`、`web-bundle.zip` 与 `update.json` 的正式版本，客户端软件将自动检测并支持双轨更新（前端热更新 / APK 覆盖升级）。
+
+### 自动更新加速代理（Cloudflare）
+仓库已同时内置 **Cloudflare Pages Functions**（`functions/updater/[[path]].js`）与独立 **Cloudflare Worker**（`cloudflare-updater/`）：
+1. 如果你已通过 Cloudflare Pages 部署网页版（根目录 `/`），部署完成后即可直接访问 `https://<你的Pages域名>/updater/latest.json` 作为国内加速代理。
+2. 如需单独部署为 Cloudflare Worker，可在 `cloudflare-updater/` 运行 `npx wrangler deploy`。
+3. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `UPDATER_BASE_URL`（如 `https://<你的Pages域名>/updater` 或你的 Worker 域名），此后打包的安卓安装包会自动优先走代理加速，失败时无缝回退直连 GitHub。
+4. 在 GitHub Release 网页说明中写入 `[force]` 即可开启强制更新；若改动了 `android/` 原生代码，请同步抬高 `android/native-version.json` 中的 `minNativeVersionCode`。
 
 ### 方式 2：本机用 Android Studio 直接出包
 如果你本机已安装 JDK 21 与 Android Studio：

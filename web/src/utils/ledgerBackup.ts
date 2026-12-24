@@ -8,7 +8,7 @@ import type {
   TransactionItem,
 } from '../../../shared/types';
 
-const rawAppVersion = (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '2.3.1';
+const rawAppVersion = (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '2.4.0';
 export const APP_VERSION = rawAppVersion.startsWith('IS ') ? rawAppVersion : `IS ${rawAppVersion}`;
 
 export interface LedgerSnapshotPayload {

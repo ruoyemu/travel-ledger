@@ -24,7 +24,7 @@ jobs:
             APP_VER="${GITHUB_REF_NAME#v}"
             APK_LABEL="${APP_VER}"
           else
-            LATEST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "v2.3.1")
+            LATEST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "v2.4.0")
             APP_VER="${LATEST_TAG#v}"
             APK_LABEL="${APP_VER}-${GITHUB_SHA::7}"
           fi
@@ -32,13 +32,16 @@ jobs:
           if [[ "${APP_VER}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
             VERSION_CODE=$(( 10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
           else
-            VERSION_CODE=20301
+            VERSION_CODE=20400
           fi
+
+          MIN_NATIVE=$(node -e "const c = require('./android/native-version.json'); console.log(c.minNativeVersionCode || 20400);")
 
           echo "APP_VER=${APP_VER}" >> "$GITHUB_ENV"
           echo "APK_LABEL=${APK_LABEL}" >> "$GITHUB_ENV"
           echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
-          echo "Resolved version: IS ${APP_VER} (versionCode=${VERSION_CODE}, apk=TravelLedger-IS-${APK_LABEL}-android.apk)"
+          echo "MIN_NATIVE_VERSION_CODE=${MIN_NATIVE}" >> "$GITHUB_ENV"
+          echo "Resolved version: IS ${APP_VER} (versionCode=${VERSION_CODE}, minNative=${MIN_NATIVE})"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -61,32 +64,107 @@ jobs:
       - name: Build web production bundle
         env:
           VITE_APP_VERSION: ${{ env.APP_VER }}
+          VITE_UPDATER_BASE_URL: ${{ vars.UPDATER_BASE_URL }}
         run: npm run build --workspace=web
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Decode Android release keystore (if configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${KEYSTORE_B64}" ]; then
+            echo "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/travel-ledger-release.p12"
+            echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/travel-ledger-release.p12" >> "$GITHUB_ENV"
+            echo "HAS_RELEASE_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "Release keystore decoded successfully."
+          else
+            echo "HAS_RELEASE_KEYSTORE=false" >> "$GITHUB_ENV"
+            echo "No release keystore secret found; falling back to debug build."
+          fi
+
       - name: Build installable Android APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -PappVersionName="${{ env.APP_VER }}" -PappVersionCode="${{ env.VERSION_CODE }}"
+          if [ "${HAS_RELEASE_KEYSTORE}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon \
+              -PappVersionName="${{ env.APP_VER }}" \
+              -PappVersionCode="${{ env.VERSION_CODE }}"
+          else
+            ./gradlew assembleDebug --no-daemon \
+              -PappVersionName="${{ env.APP_VER }}" \
+              -PappVersionCode="${{ env.VERSION_CODE }}"
+          fi
 
-      - name: Prepare APK filename
+      - name: Package APK, OTA web bundle, and update.json
         run: |
           mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk "release-apk/TravelLedger-IS-${{ env.APK_LABEL }}-android.apk"
+          APK_NAME="TravelLedger-IS-${{ env.APK_LABEL }}-android.apk"
+          if [ "${HAS_RELEASE_KEYSTORE}" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "release-apk/${APK_NAME}"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "release-apk/${APK_NAME}"
+          fi
 
-      - name: Upload APK artifact
+          (cd web/dist && zip -qr -9 ../../release-apk/web-bundle.zip .)
+
+          APK_SHA=$(sha256sum "release-apk/${APK_NAME}" | awk '{print $1}')
+          APK_SIZE=$(stat -c%s "release-apk/${APK_NAME}")
+          ZIP_SHA=$(sha256sum "release-apk/web-bundle.zip" | awk '{print $1}')
+          ZIP_SIZE=$(stat -c%s "release-apk/web-bundle.zip")
+          export APK_NAME APK_SHA APK_SIZE ZIP_SHA ZIP_SIZE
+
+          node -e "
+            const fs = require('fs');
+            const manifest = {
+              version: process.env.APP_VER,
+              tag: 'v' + process.env.APP_VER,
+              versionCode: Number(process.env.VERSION_CODE),
+              minNativeVersionCode: Number(process.env.MIN_NATIVE_VERSION_CODE),
+              force: false,
+              notes: '',
+              publishedAt: new Date().toISOString(),
+              webBundle: {
+                fileName: 'web-bundle.zip',
+                size: Number(process.env.ZIP_SIZE),
+                sha256: process.env.ZIP_SHA,
+              },
+              apk: {
+                fileName: process.env.APK_NAME,
+                size: Number(process.env.APK_SIZE),
+                sha256: process.env.APK_SHA,
+              },
+            };
+            fs.writeFileSync('release-apk/update.json', JSON.stringify(manifest, null, 2) + '\n');
+          "
+          cat release-apk/update.json
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/travel-ledger-release.p12"
+
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: TravelLedger-IS-${{ env.APK_LABEL }}-android-apk
-          path: release-apk/TravelLedger-IS-${{ env.APK_LABEL }}-android.apk
+          name: TravelLedger-IS-${{ env.APK_LABEL }}-release-assets
+          path: |
+            release-apk/TravelLedger-IS-${{ env.APK_LABEL }}-android.apk
+            release-apk/web-bundle.zip
+            release-apk/update.json
           retention-days: 90
 
-      - name: Attach APK to GitHub Release (on v* tag)
+      - name: Attach APK, OTA zip & update.json to GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: release-apk/TravelLedger-IS-${{ env.APK_LABEL }}-android.apk
+          files: |
+            release-apk/TravelLedger-IS-${{ env.APK_LABEL }}-android.apk
+            release-apk/web-bundle.zip
+            release-apk/update.json
           generate_release_notes: true
