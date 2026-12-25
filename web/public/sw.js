@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-ledger-shell-is-2.4.2';
+const CACHE_NAME = 'travel-ledger-shell-is-2.4.3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -19,7 +19,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -67,20 +66,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML navigations -> stale-while-revalidate for instant cold boot on flaky networks
+  // HTML navigations -> network-first (2.5s timeout) with cache fallback so deployed HTML matches hashed chunks
   if (request.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match('/index.html').then((cached) => {
-          const networkPromise = fetch(request)
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2500);
+          return fetch(request, { signal: controller.signal, cache: 'no-cache' })
             .then((res) => {
+              clearTimeout(timer);
               if (res.ok) {
                 cache.put('/index.html', res.clone()).catch(() => {});
               }
               return res;
             })
-            .catch(() => cached);
-          return cached || networkPromise;
+            .catch(() => {
+              clearTimeout(timer);
+              return cached || fetch(request);
+            });
         })
       )
     );

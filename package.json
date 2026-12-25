@@ -9,6 +9,7 @@
     "dev:web": "npm run dev --workspace=web",
     "build": "npm run build --workspace=web && npm run build --workspace=server",
     "build:web": "npm run build --workspace=web",
+    "test:boot": "node scripts/verify-boot.mjs",
     "android:sync": "npm run build --workspace=web && npx cap sync android",
     "android:open": "npx cap open android",
     "start": "npm run start --workspace=server",

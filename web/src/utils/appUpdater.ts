@@ -82,7 +82,7 @@ interface AppUpdaterNativePlugin {
   addListener: (
     eventName: 'downloadProgress',
     listenerFunc: (event: DownloadProgressEvent) => void
-  ) => Promise<NativePluginListenerHandle>;
+  ) => NativePluginListenerHandle | Promise<NativePluginListenerHandle>;
 }
 
 export function getNativeUpdaterPlugin(): AppUpdaterNativePlugin | null {
@@ -172,6 +172,57 @@ export async function readNativeAppInfo(): Promise<NativeAppInfo | null> {
     return await plugin.getAppInfo();
   } catch {
     return null;
+  }
+}
+
+export function subscribeNativeDownloadProgress(
+  listener: (event: DownloadProgressEvent) => void
+): () => void {
+  const plugin = getNativeUpdaterPlugin();
+  if (!plugin?.addListener) return () => {};
+
+  let disposed = false;
+  let removeHandle: (() => void | Promise<void>) | undefined;
+
+  try {
+    const maybeHandle = plugin.addListener('downloadProgress', listener);
+    void Promise.resolve(maybeHandle)
+      .then((handle) => {
+        if (!handle || typeof handle.remove !== 'function') return;
+        if (disposed) {
+          try {
+            void Promise.resolve(handle.remove()).catch(() => {});
+          } catch {
+            // ignore cleanup errors
+          }
+          return;
+        }
+        removeHandle = handle.remove;
+      })
+      .catch(() => {});
+  } catch {
+    // Never let native bridge listener errors crash app startup
+  }
+
+  return () => {
+    disposed = true;
+    if (!removeHandle) return;
+    try {
+      void Promise.resolve(removeHandle()).catch(() => {});
+    } catch {
+      // ignore cleanup errors
+    }
+  };
+}
+
+export async function resetNativeToBuiltinBundle(): Promise<boolean> {
+  const plugin = getNativeUpdaterPlugin();
+  if (!plugin?.resetToBuiltinBundle) return false;
+  try {
+    const res = await plugin.resetToBuiltinBundle();
+    return Boolean(res?.reset);
+  } catch {
+    return false;
   }
 }
 

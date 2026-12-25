@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppProvider, useApp } from './context/AppContext';
 import { UpdateProvider, useUpdater } from './context/UpdateContext';
 import { useMobileBackNavigation } from './hooks/useMobileBackNavigation';
@@ -114,14 +115,16 @@ function AppShell() {
 
 export function App() {
   return (
-    <AppProvider>
-      <UpdateProvider>
-        <div id="app-wallpaper" />
-        <div id="app-wallpaper-overlay" />
-        <AppShell />
-        <LazyUpdateOverlayHost />
-        <ToastContainer />
-      </UpdateProvider>
-    </AppProvider>
+    <AppErrorBoundary>
+      <AppProvider>
+        <UpdateProvider>
+          <div id="app-wallpaper" />
+          <div id="app-wallpaper-overlay" />
+          <AppShell />
+          <LazyUpdateOverlayHost />
+          <ToastContainer />
+        </UpdateProvider>
+      </AppProvider>
+    </AppErrorBoundary>
   );
 }

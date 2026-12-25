@@ -23,3 +23,9 @@
 - **Chart.js 条件卸载重绘**：`DashboardView` 切换 `构成 | 明细` 会卸载环形图 `<canvas>`，对应 `useEffect` 依赖必须包含 `categoryTab`。
 - **Windows 本地终端**：默认 PowerShell 5.1，命令分隔用 `;` 而非 `&&`，Node 脚本优先通过 `npm.cmd` 调用。
 - **PWA Service Worker**：`web/src/main.tsx` 仅在非 Capacitor 原生容器中注册 `/sw.js`，避免原生 WebView 与 SW 缓存冲突。
+
+## 防复发护栏
+| 规则 | 由什么拦住 |
+|---|---|
+| `window.Capacitor.Plugins.*.addListener` 返回同步对象而非 Promise，统一走 `subscribeNativeDownloadProgress` | `tsc -b` 联合类型 + `npm.cmd run test:boot` |
+| 改动 Android 原生 / 启动链路后须跑真浏览器冷启动验错并附截图 | `npm.cmd run test:boot` + 截图 |

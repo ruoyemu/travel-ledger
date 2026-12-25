@@ -61,7 +61,6 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void notifyAppReady(PluginCall call) {
-        MainActivity.markFirstPaintReady();
         OtaBundleStore.confirmAppReady(getContext());
         JSObject ret = new JSObject();
         ret.put("confirmed", true);

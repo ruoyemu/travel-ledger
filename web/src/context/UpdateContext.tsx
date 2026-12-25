@@ -18,7 +18,7 @@ import {
   readNativeAppInfo,
   resolveUpdatePlan,
   setIgnoredUpdateVersion,
-  type DownloadProgressEvent,
+  subscribeNativeDownloadProgress,
   type NativeAppInfo,
   type ResolvedUpdatePlan,
   type UpdateManifest,
@@ -79,6 +79,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const downloadedApkPathRef = useRef<string | undefined>(undefined);
   const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
+  const userTriggeredPwaReloadRef = useRef(false);
 
   // Confirm OTA boot health immediately on mount and read native runtime info
   useEffect(() => {
@@ -90,32 +91,24 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       if (active && info) setNativeInfo(info);
     });
 
-    const plugin = getNativeUpdaterPlugin();
-    let removeListener: (() => Promise<void>) | undefined;
-    if (plugin?.addListener) {
-      void plugin
-        .addListener('downloadProgress', (ev: DownloadProgressEvent) => {
-          setProgress({
-            percent: ev.percent >= 0 ? ev.percent : 0,
-            loaded: ev.loaded || 0,
-            total: ev.total || 0,
-          });
-          if (ev.stage === 'verifying') {
-            setDownloadState('verifying');
-          } else if (ev.stage === 'extracting') {
-            setDownloadState('extracting');
-          } else {
-            setDownloadState('downloading');
-          }
-        })
-        .then((handle) => {
-          removeListener = handle.remove;
-        });
-    }
+    const unsubscribe = subscribeNativeDownloadProgress((ev) => {
+      setProgress({
+        percent: ev.percent >= 0 ? ev.percent : 0,
+        loaded: ev.loaded || 0,
+        total: ev.total || 0,
+      });
+      if (ev.stage === 'verifying') {
+        setDownloadState('verifying');
+      } else if (ev.stage === 'extracting') {
+        setDownloadState('extracting');
+      } else {
+        setDownloadState('downloading');
+      }
+    });
 
     return () => {
       active = false;
-      void removeListener?.();
+      unsubscribe();
     };
   }, []);
 
@@ -124,7 +117,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (isCapacitorNative() || !('serviceWorker' in navigator)) return;
     let mounted = true;
     const onControllerChange = () => {
-      window.location.reload();
+      if (userTriggeredPwaReloadRef.current) {
+        window.location.reload();
+      }
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
@@ -246,8 +241,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     try {
       const reg = swRegRef.current || (await navigator.serviceWorker?.getRegistration?.());
       if (reg?.waiting) {
+        userTriggeredPwaReloadRef.current = true;
         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        window.setTimeout(() => window.location.reload(), 300);
+        window.setTimeout(() => window.location.reload(), 600);
         return;
       }
       if ('caches' in window) {
