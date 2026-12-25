@@ -8,12 +8,19 @@ declare global {
   }
 }
 
+const PRIMARY_VIEWS: ReadonlySet<ViewName> = new Set([
+  'dashboard',
+  'transactions',
+  'health',
+  'accounts',
+]);
+
 /**
  * Intercepts Android hardware/gesture Back (via MainActivity bridge) and mobile browser popstate:
  * 1. Closes any open modal or ticket detail sheet first.
- * 2. Pops back to the previous visited view in the navigation stack.
- * 3. Falls back to the main home view ('dashboard') if not already on it.
- * 4. Returns false ONLY when on the main home view with no open modals, allowing the app to exit.
+ * 2. When on any primary tab ('dashboard' | 'transactions' | 'health' | 'accounts') with no modals,
+ *    returns false immediately so the app exits cleanly.
+ * 3. When on a secondary page ('data-center' | 'settings'), pops back to the previous view (or 'dashboard').
  */
 export function useMobileBackNavigation() {
   const {
@@ -42,12 +49,14 @@ export function useMobileBackNavigation() {
   const poppingRef = useRef(false);
   const hasTrapEntryRef = useRef(false);
 
-  // Track view transitions into a bounded navigation stack
+  // Track transitions into secondary views; clear stack whenever returning to any primary tab
   useEffect(() => {
     const prev = prevViewRef.current;
     if (prev !== currentView) {
       if (poppingRef.current) {
         poppingRef.current = false;
+      } else if (PRIMARY_VIEWS.has(currentView)) {
+        historyStackRef.current = [];
       } else {
         const stack = historyStackRef.current;
         if (stack[stack.length - 1] !== prev) {
@@ -108,6 +117,11 @@ export function useMobileBackNavigation() {
       return true;
     }
 
+    // Any primary home tab with no open modals -> allow native app exit immediately
+    if (PRIMARY_VIEWS.has(currentView)) {
+      return false;
+    }
+
     const stack = historyStackRef.current;
     while (stack.length > 0) {
       const target = stack.pop()!;
@@ -119,15 +133,10 @@ export function useMobileBackNavigation() {
       }
     }
 
-    if (currentView !== 'dashboard') {
-      poppingRef.current = true;
-      setCurrentView('dashboard');
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      return true;
-    }
-
-    // Already on main home view with no open modals -> allow native app exit
-    return false;
+    poppingRef.current = true;
+    setCurrentView('dashboard');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    return true;
   };
 
   // Expose synchronous bridge for Android MainActivity OnBackPressedCallback
@@ -138,8 +147,8 @@ export function useMobileBackNavigation() {
     };
   }, []);
 
-  // PWA / mobile browser popstate guard when away from root home screen
-  const isAtRoot = currentView === 'dashboard' && !hasOpenModal;
+  // PWA / mobile browser popstate guard when inside a secondary view or modal
+  const isAtRoot = PRIMARY_VIEWS.has(currentView) && !hasOpenModal;
 
   useEffect(() => {
     if (isCapacitorNative()) return;
@@ -160,9 +169,7 @@ export function useMobileBackNavigation() {
       const handled = handleBackRef.current();
       if (handled) {
         window.setTimeout(() => {
-          // Re-arm guard if still inside a sub-view or modal after handling one back step
-          const stillAway =
-            prevViewRef.current !== 'dashboard' || historyStackRef.current.length > 0;
+          const stillAway = !PRIMARY_VIEWS.has(prevViewRef.current);
           if (stillAway && !hasTrapEntryRef.current) {
             try {
               window.history.pushState({ travelLedgerGuard: true }, '');

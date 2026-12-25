@@ -1,4 +1,5 @@
 import { useRef, useState, type RefObject } from 'react';
+import { SegmentedSlider } from '../components/SegmentedSlider';
 import { AppearanceSection } from './settings/AppearanceSection';
 import { IntegrationsSection } from './settings/IntegrationsSection';
 import { RuntimeBackupSection } from './settings/RuntimeBackupSection';
@@ -26,25 +27,20 @@ export function SettingsView() {
           账簿整备
         </h1>
 
-        <div className="segmented-track inline-flex text-xs">
-          {(
-            [
-              { id: 'all', label: '全部' },
-              { id: 'system', label: '运行与备份' },
-              { id: 'appearance', label: '外观' },
-              { id: 'integrations', label: '接入与提醒' },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`segmented-pill px-3 py-1.5 cursor-pointer ${activeTab === t.id ? 'active' : ''}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedSlider<SettingsSectionTab>
+          variant="card"
+          ariaLabel="整备分组"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: 'all', label: '全部' },
+            { value: 'system', label: '运行与备份' },
+            { value: 'appearance', label: '外观' },
+            { value: 'integrations', label: '接入与提醒' },
+          ]}
+          className="inline-flex text-xs"
+          buttonClassName="px-3 py-1.5"
+        />
       </div>
 
       {(activeTab === 'all' || activeTab === 'system') && (

@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { BellRing, Copy, Cpu, RefreshCw, Sparkles } from 'lucide-react';
 import type { WebhookProvider } from '../../../../shared/types';
 import { useApp } from '../../context/AppContext';
+import { SegmentedSlider } from '../../components/SegmentedSlider';
 
 export function IntegrationsSection({
   mcpSectionRef,
@@ -207,28 +208,21 @@ export function IntegrationsSection({
                 <p className="text-xs text-dim">Streamable HTTP · 连接外部 AI 助手查账/记账</p>
               </div>
             </div>
-            <div className="segmented-track inline-flex text-[11px] shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setSettings((prev) => (prev ? { ...prev, mcpMode: 'confirm' } : prev));
-                  showToast('MCP 已切换为网页确认模式', 'info');
-                }}
-                className={`segmented-pill px-2.5 py-1 cursor-pointer ${settings?.mcpMode === 'confirm' ? 'active' : ''}`}
-              >
-                确认
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSettings((prev) => (prev ? { ...prev, mcpMode: 'direct' } : prev));
-                  showToast('MCP 已切换为直通模式', 'warning');
-                }}
-                className={`segmented-pill px-2.5 py-1 cursor-pointer ${settings?.mcpMode === 'direct' ? 'active' : ''}`}
-              >
-                直通
-              </button>
-            </div>
+            <SegmentedSlider<'confirm' | 'direct'>
+              variant="card"
+              ariaLabel="MCP 记账模式"
+              value={settings?.mcpMode === 'direct' ? 'direct' : 'confirm'}
+              onChange={(mode) => {
+                setSettings((prev) => (prev ? { ...prev, mcpMode: mode } : prev));
+                showToast(mode === 'direct' ? 'MCP 已切换为直通模式' : 'MCP 已切换为网页确认模式', mode === 'direct' ? 'warning' : 'info');
+              }}
+              options={[
+                { value: 'confirm', label: '确认' },
+                { value: 'direct', label: '直通' },
+              ]}
+              className="inline-flex text-[11px] shrink-0"
+              buttonClassName="px-2.5 py-1"
+            />
           </div>
 
           <div className="space-y-2 text-xs font-mono">

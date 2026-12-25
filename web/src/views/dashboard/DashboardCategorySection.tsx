@@ -3,6 +3,7 @@ import { Chart } from '../../utils/chartSetup';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import type { AccountItem, CategoryItem, ThemeId, TransactionItem } from '../../../../shared/types';
 import { BillTicketStub } from '../../components/BillTicketStub';
+import { SegmentedSlider } from '../../components/SegmentedSlider';
 import type { TicketDetailTarget } from '../../context/AppContext';
 import { DynamicIcon } from '../../utils/icons';
 
@@ -143,45 +144,34 @@ export function DashboardCategorySection({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 ml-auto">
-          <div className="segmented-track inline-flex text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                setFlowFocus('expense');
-                setHoveredCatIdx(null);
-              }}
-              className={`segmented-pill px-3 py-1.5 ${flowFocus === 'expense' ? 'active-solid' : ''}`}
-            >
-              支出
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFlowFocus('income');
-                setHoveredCatIdx(null);
-              }}
-              className={`segmented-pill px-3 py-1.5 ${flowFocus === 'income' ? 'active-solid' : ''}`}
-            >
-              收入
-            </button>
-          </div>
+          <SegmentedSlider<'expense' | 'income'>
+            variant="solid"
+            ariaLabel="分类收支切换"
+            value={flowFocus}
+            onChange={(next) => {
+              setFlowFocus(next);
+              setHoveredCatIdx(null);
+            }}
+            options={[
+              { value: 'expense', label: '支出' },
+              { value: 'income', label: '收入' },
+            ]}
+            className="inline-flex text-xs font-medium"
+            buttonClassName="px-3 py-1.5"
+          />
 
-          <div className="segmented-track inline-flex text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setCategoryTab('composition')}
-              className={`segmented-pill px-3 py-1.5 ${categoryTab === 'composition' ? 'active' : ''}`}
-            >
-              构成
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryTab('detail')}
-              className={`segmented-pill px-3 py-1.5 ${categoryTab === 'detail' ? 'active' : ''}`}
-            >
-              明细
-            </button>
-          </div>
+          <SegmentedSlider<'composition' | 'detail'>
+            variant="card"
+            ariaLabel="分类构成与明细切换"
+            value={categoryTab}
+            onChange={setCategoryTab}
+            options={[
+              { value: 'composition', label: '构成' },
+              { value: 'detail', label: '明细' },
+            ]}
+            className="inline-flex text-xs font-medium"
+            buttonClassName="px-3 py-1.5"
+          />
         </div>
       </div>
 

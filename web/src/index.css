@@ -166,14 +166,19 @@ html.capacitor-native {
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background-color: var(--bg-base);
+  transition: background-color 0.25s ease;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--bg-base);
+  background-color: transparent;
   color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: hidden;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: color 0.25s ease;
 }
 
 .font-serif-display {
@@ -189,6 +194,7 @@ body {
   background-image: var(--bg-gradient);
   background-size: cover;
   background-position: center;
+  background-repeat: no-repeat;
   transition: background-image 0.35s ease, filter 0.3s ease;
 }
 
@@ -219,6 +225,10 @@ html.has-custom-wallpaper .glass-card,
 [data-theme="aurora"] .glass-card {
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+html.has-custom-wallpaper .glass-header-mobile {
+  background: rgba(var(--card-rgb), 0.72);
 }
 
 [data-theme="obsidian"] .glass-card,

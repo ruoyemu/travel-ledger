@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import type { CurrencyCode, TransactionItem, TransactionType } from '../../../../shared/types';
 import { CalendarPopover } from '../../components/CalendarPopover';
+import { SegmentedSlider } from '../../components/SegmentedSlider';
 import type { PeriodMode } from '../../context/AppContext';
 import { fmtCents, todayIso } from '../../utils/format';
 
@@ -152,18 +153,19 @@ export function TxPeriodSummaryCard({
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
-          <div className="segmented-track grid grid-cols-3 text-xs font-medium">
-            {(['week', 'month', 'year'] as PeriodMode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onSelectMode(m)}
-                className={`segmented-pill px-2.5 sm:px-3 py-1 ${periodMode === m ? 'active' : ''}`}
-              >
-                {m === 'week' ? '周' : m === 'month' ? '月' : '年'}
-              </button>
-            ))}
-          </div>
+          <SegmentedSlider<PeriodMode>
+            variant="card"
+            ariaLabel="周期模式"
+            value={periodMode}
+            onChange={onSelectMode}
+            options={[
+              { value: 'week', label: '周' },
+              { value: 'month', label: '月' },
+              { value: 'year', label: '年' },
+            ]}
+            className="grid grid-cols-3 text-xs font-medium"
+            buttonClassName="px-2.5 sm:px-3 py-1"
+          />
 
           <button
             type="button"

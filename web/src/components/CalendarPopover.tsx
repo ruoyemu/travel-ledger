@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { SegmentedSlider } from './SegmentedSlider';
 import { useApp, type PeriodMode } from '../context/AppContext';
 import { getWeekRange } from '../utils/format';
 
@@ -109,18 +110,19 @@ export function CalendarPopover({
       style={{ top: pos.top, left: pos.left, width: pos.width }}
       className="fixed glass-modal rounded-[18px] p-4 z-[80] space-y-3 view-enter"
     >
-      <div className="segmented-track grid grid-cols-3 gap-1 text-xs font-medium">
-        {(['week', 'month', 'year'] as PeriodMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setTab(m)}
-            className={`segmented-pill py-1.5 ${tab === m ? 'active-solid' : ''}`}
-          >
-            {m === 'week' ? '按周' : m === 'month' ? '按月' : '按年'}
-          </button>
-        ))}
-      </div>
+      <SegmentedSlider<PeriodMode>
+        variant="solid"
+        ariaLabel="统计周期类型"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'week', label: '按周' },
+          { value: 'month', label: '按月' },
+          { value: 'year', label: '按年' },
+        ]}
+        className="grid grid-cols-3 gap-1 text-xs font-medium"
+        buttonClassName="py-1.5"
+      />
 
       <div className="flex items-center justify-between px-1">
         <button

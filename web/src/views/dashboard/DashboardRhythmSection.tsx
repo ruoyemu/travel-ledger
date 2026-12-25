@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chart } from '../../utils/chartSetup';
+import { SegmentedSlider } from '../../components/SegmentedSlider';
 import type { CategoryItem, CurrencyCode, ThemeId, TransactionItem } from '../../../../shared/types';
 import { fmtCents, formatDateIso } from '../../utils/format';
 import { DynamicIcon } from '../../utils/icons';
@@ -184,22 +185,18 @@ export function DashboardRhythmSection({
               <span className="text-xs font-semibold text-sub truncate">{weeklyRhythm.title}</span>
               <span className="text-sm font-bold tabular-nums text-main shrink-0">{fmtDisp(weeklyRhythm.total)}</span>
             </div>
-            <div className="segmented-track grid grid-cols-2 text-[11px] font-medium shrink-0">
-              <button
-                type="button"
-                onClick={() => setFlowFocus('expense')}
-                className={`segmented-pill px-2.5 py-0.5 ${flowFocus === 'expense' ? 'active-solid' : ''}`}
-              >
-                支出
-              </button>
-              <button
-                type="button"
-                onClick={() => setFlowFocus('income')}
-                className={`segmented-pill px-2.5 py-0.5 ${flowFocus === 'income' ? 'active-solid' : ''}`}
-              >
-                收入
-              </button>
-            </div>
+            <SegmentedSlider<'expense' | 'income'>
+              variant="solid"
+              ariaLabel="本周节奏收支切换"
+              value={flowFocus}
+              onChange={setFlowFocus}
+              options={[
+                { value: 'expense', label: '支出' },
+                { value: 'income', label: '收入' },
+              ]}
+              className="grid grid-cols-2 text-[11px] font-medium shrink-0"
+              buttonClassName="px-2.5 py-0.5"
+            />
           </div>
           <div className="relative h-[156px] w-full mt-3">
             <canvas ref={rhythmCanvasRef} />

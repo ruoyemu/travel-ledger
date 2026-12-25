@@ -1,3 +1,5 @@
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+
 export function DashboardKpiCard({
   monthLabel,
   kpiFlow,
@@ -49,11 +51,56 @@ export function DashboardKpiCard({
 }) {
   const expenseActive = kpiFlow === 'expense';
   const incomeActive = kpiFlow === 'income';
+  const swipeRef = useRef<{ active: boolean; pointerId: number; startX: number; startY: number; switched: boolean }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    switched: false,
+  });
+
+  const handleKpiSwipeDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    swipeRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      switched: false,
+    };
+  };
+
+  const handleKpiSwipeMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const st = swipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId || st.switched) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+      st.active = false;
+      return;
+    }
+    if (Math.abs(dx) >= 24) {
+      st.switched = true;
+      onSelectKpiFlow(dx > 0 ? 'income' : 'expense');
+    }
+  };
+
+  const handleKpiSwipeEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (swipeRef.current.pointerId === e.pointerId) {
+      swipeRef.current.active = false;
+      swipeRef.current.pointerId = -1;
+    }
+  };
 
   return (
     <div className="glass-card rounded-[20px] overflow-hidden spring-enter">
-      {/* Top Row: 本月支出 & 本月收入 split 50/50 at the exact same size scale as 日均 below */}
-      <div className="grid grid-cols-2 divide-x divide-hairline">
+      {/* Top Row: 本月支出 & 本月收入 split 50/50 at the exact same size scale as 日均 below (supports left/right swipe) */}
+      <div
+        onPointerDown={handleKpiSwipeDown}
+        onPointerMove={handleKpiSwipeMove}
+        onPointerUp={handleKpiSwipeEnd}
+        onPointerCancel={handleKpiSwipeEnd}
+        className="grid grid-cols-2 divide-x divide-hairline touch-pan-y select-none"
+      >
         <button
           type="button"
           onClick={() => onSelectKpiFlow('expense')}

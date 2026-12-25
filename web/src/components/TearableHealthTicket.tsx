@@ -148,23 +148,23 @@ export function TearableHealthTicket({
           <div className="absolute inset-0 ba-stripe-bar opacity-70" />
         </div>
 
-        <div className="relative z-10 flex-1 min-w-0 px-3 sm:px-4 py-3 sm:py-3.5 pr-5 sm:pr-10 flex flex-col justify-between gap-1 sm:gap-1.5">
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <div className="relative z-10 flex-1 min-w-0 px-2.5 sm:px-4 py-2.5 sm:py-3.5 pr-2.5 sm:pr-10 flex flex-col justify-between gap-1 sm:gap-1.5">
+          <div className="flex items-start gap-1.5 sm:gap-2 min-w-0">
             <span
-              className="inline-block -skew-x-12 text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 text-white shrink-0 shadow-2xs"
+              className="inline-block -skew-x-12 text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 text-white shrink-0 shadow-2xs mt-0.5"
               style={{ background: entry.color }}
             >
               <span className="inline-block skew-x-12 tracking-wide">{entry.badge}</span>
             </span>
             <span
-              className={`text-[13px] sm:text-sm font-extrabold text-main truncate ${
+              className={`text-[13px] sm:text-sm font-extrabold text-main leading-snug break-words line-clamp-2 ${
                 isCompleted ? 'line-through decoration-[#c53030]/65' : ''
               }`}
             >
               {entry.kind === 'loan' ? entry.data.person : entry.title}
             </span>
           </div>
-          <div className="text-xs text-sub/85 font-medium tabular-nums truncate">{subtitleText}</div>
+          <div className="text-xs text-sub/85 font-medium tabular-nums leading-snug break-words line-clamp-2">{subtitleText}</div>
           {noteText && <div className="text-xs text-sub/80 line-clamp-2">{noteText}</div>}
         </div>
 
@@ -199,7 +199,7 @@ export function TearableHealthTicket({
           transformOrigin: '-6px 100%',
           opacity: stubOpacity,
         }}
-        className={`laser-ticket-surface laser-ticket-stub-surface relative w-[132px] sm:w-auto sm:min-w-[244px] shrink-0 border border-l-0 rounded-r-[14px] sm:rounded-r-[15px] rounded-l-none flex items-stretch touch-pan-y select-none cursor-grab active:cursor-grabbing ${
+        className={`laser-ticket-surface laser-ticket-stub-surface relative min-w-[104px] w-auto sm:min-w-[244px] shrink-0 border border-l-0 rounded-r-[14px] sm:rounded-r-[15px] rounded-l-none flex items-stretch touch-pan-y select-none cursor-grab active:cursor-grabbing ${
           dragging
             ? 'transition-none shadow-[0_14px_30px_rgba(38,32,24,0.18)]'
             : touchArmed
@@ -259,7 +259,7 @@ export function TearableHealthTicket({
           tearColor={liveTearColor}
         />
 
-        <div className="relative z-10 w-full pl-5 pr-3 sm:pl-9 sm:pr-4 py-3 flex items-center justify-end gap-2">
+        <div className="relative z-10 w-full pl-3.5 pr-2.5 sm:pl-9 sm:pr-4 py-2.5 sm:py-3 flex items-center justify-end gap-2">
           <LaserBarcode
             vertical
             style={{ color: `color-mix(in srgb, ${entry.color} 45%, var(--text-muted))` }}

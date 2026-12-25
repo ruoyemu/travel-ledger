@@ -15,6 +15,7 @@ import {
   type UserSettings,
 } from '../../../shared/types';
 import { createDemoBundle } from '../data/demoData';
+import type { LocalWallpaper } from '../utils/wallpaper';
 
 export type ViewName = 'dashboard' | 'transactions' | 'accounts' | 'health' | 'data-center' | 'settings';
 export type PeriodMode = 'week' | 'month' | 'year';
@@ -154,6 +155,7 @@ export interface AppContextValue {
 
   privacyMask: boolean;
   togglePrivacy: () => void;
+  activeWallpaper: LocalWallpaper | null;
   applyThemeLocal: (theme: ThemeId, persist?: boolean) => void;
   applyGlassLocal: (blur: number, opacity: number, persist?: boolean) => void;
   applyPresetWallpaper: (key: string) => Promise<void>;

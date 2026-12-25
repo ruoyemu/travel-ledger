@@ -25,7 +25,8 @@ import {
   type UserSettings,
 } from '../../../shared/types';
 import { createCleanBundle, createDemoBundle, hasDemoSampleData } from '../data/demoData';
-import { convertCents, loadLocalWallpaper, PRESET_WALLPAPERS, saveLocalWallpaper } from '../utils/format';
+import { convertCents, loadLocalWallpaper, saveLocalWallpaper } from '../utils/format';
+import { applyWallpaperToDom, type LocalWallpaper } from '../utils/wallpaper';
 import { parseLedgerSnapshotText } from '../utils/ledgerBackup';
 import {
   LOCAL_STORAGE_KEY,
@@ -85,6 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [privacyMask, setPrivacyMask] = useState(false);
+  const [activeWallpaper, setActiveWallpaper] = useState<LocalWallpaper | null>(null);
 
   const [entryModal, setEntryModal] = useState<{
     open: boolean;
@@ -174,23 +176,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [displayCurrency, fxRates.rates]
   );
 
-  const applyWallpaperDom = useCallback((wp: { kind: 'preset' | 'image'; data: string } | null) => {
-    const wall = document.getElementById('app-wallpaper');
-    const overlay = document.getElementById('app-wallpaper-overlay');
-    if (!wall || !overlay) return;
-    document.documentElement.classList.toggle('has-custom-wallpaper', Boolean(wp));
-    if (!wp) {
-      wall.style.backgroundImage = '';
-      overlay.style.background = 'transparent';
-    } else if (wp.kind === 'preset') {
-      wall.style.backgroundImage = PRESET_WALLPAPERS[wp.data] || '';
-      overlay.style.background = 'rgba(15, 23, 42, 0.08)';
-    } else {
-      wall.style.backgroundImage = `url(${wp.data})`;
-      overlay.style.background = 'rgba(15, 23, 42, 0.22)';
-    }
-  }, []);
-
   const didHydrateRef = useRef(false);
 
   useEffect(() => {
@@ -199,11 +184,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.documentElement.style.setProperty('--glass-blur', `${init.settings.glassBlur}px`);
       document.documentElement.style.setProperty('--card-alpha', (init.settings.cardOpacity / 100).toFixed(2));
     }
+    let mounted = true;
     const raf = window.requestAnimationFrame(() => {
-      void loadLocalWallpaper().then(applyWallpaperDom);
+      void loadLocalWallpaper().then((wp) => {
+        if (!mounted) return;
+        setActiveWallpaper(wp);
+        applyWallpaperToDom(wp);
+      });
     });
-    return () => window.cancelAnimationFrame(raf);
-  }, [applyWallpaperDom, init.settings]);
+    return () => {
+      mounted = false;
+      window.cancelAnimationFrame(raf);
+    };
+  }, [init.settings]);
 
   useEffect(() => {
     if (!settings) return;
@@ -260,29 +253,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const applyPresetWallpaper = useCallback(
     async (key: string) => {
-      const wp = { kind: 'preset' as const, data: key };
-      applyWallpaperDom(wp);
+      const wp: LocalWallpaper = { kind: 'preset', data: key };
+      setActiveWallpaper(wp);
+      applyWallpaperToDom(wp);
+      if ((settings?.cardOpacity ?? 96) > 84) {
+        document.documentElement.style.setProperty('--card-alpha', '0.82');
+        setSettings((prev) => (prev ? { ...prev, cardOpacity: 82 } : prev));
+      }
       await saveLocalWallpaper(wp);
       showToast('已应用渐变背景壁纸', 'success');
     },
-    [applyWallpaperDom, showToast]
+    [settings?.cardOpacity, showToast]
   );
 
   const applyImageWallpaper = useCallback(
     async (dataUrl: string) => {
-      const wp = { kind: 'image' as const, data: dataUrl };
-      applyWallpaperDom(wp);
+      const wp: LocalWallpaper = { kind: 'image', data: dataUrl };
+      setActiveWallpaper(wp);
+      applyWallpaperToDom(wp);
+      if ((settings?.cardOpacity ?? 96) > 84) {
+        document.documentElement.style.setProperty('--card-alpha', '0.82');
+        setSettings((prev) => (prev ? { ...prev, cardOpacity: 82 } : prev));
+      }
       await saveLocalWallpaper(wp);
-      showToast('已保存本地壁纸（仅存于当前浏览器）', 'success');
+      showToast('已应用自定义背景壁纸', 'success');
     },
-    [applyWallpaperDom, showToast]
+    [settings?.cardOpacity, showToast]
   );
 
   const clearWallpaper = useCallback(async () => {
-    applyWallpaperDom(null);
+    setActiveWallpaper(null);
+    applyWallpaperToDom(null);
+    const defaultBlur = settings?.theme === 'aurora' ? 16 : 14;
+    const defaultOpacity = settings?.theme === 'aurora' ? 72 : 96;
+    document.documentElement.style.setProperty('--glass-blur', `${defaultBlur}px`);
+    document.documentElement.style.setProperty('--card-alpha', (defaultOpacity / 100).toFixed(2));
+    setSettings((prev) =>
+      prev ? { ...prev, glassBlur: defaultBlur, cardOpacity: defaultOpacity } : prev
+    );
     await saveLocalWallpaper(null);
     showToast('已恢复主题默认背景', 'info');
-  }, [applyWallpaperDom, showToast]);
+  }, [settings?.theme, showToast]);
 
   const refreshAll = useCallback(async () => {
     // Local-first mode: state is already reactive and auto-persisted
@@ -448,6 +459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         stepPeriod,
         privacyMask,
         togglePrivacy,
+        activeWallpaper,
         applyThemeLocal,
         applyGlassLocal,
         applyPresetWallpaper,

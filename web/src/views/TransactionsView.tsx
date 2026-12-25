@@ -3,6 +3,7 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 import type { TransactionType } from '../../../shared/types';
 import { api } from '../api/client';
 import { BillTicketStub } from '../components/BillTicketStub';
+import { SegmentedSlider } from '../components/SegmentedSlider';
 import { useApp, type PeriodMode } from '../context/AppContext';
 import { fmtCents, getWeekRange } from '../utils/format';
 import { TxFilterToolbar } from './transactions/TxFilterToolbar';
@@ -213,32 +214,32 @@ export function TransactionsView() {
     <section className="space-y-5 view-enter">
       <h1 className="font-serif-display text-[30px] sm:text-[38px] font-semibold text-main leading-tight">旅途票夹</h1>
 
-      {/* 3-Tab Segmented Control: 最近录入 | 周期账单 | 回收站 */}
-      <div className="segmented-track grid grid-cols-3 sm:inline-grid sm:min-w-[340px] text-xs sm:text-sm font-medium">
-        {(
-          [
-            { id: 'recent', label: '最近录入' },
-            { id: 'period', label: '周期账单' },
-            { id: 'trash', label: '回收站' },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`segmented-pill px-3 sm:px-5 py-2 inline-flex items-center justify-center gap-1.5 ${
-              tab === t.id ? 'active' : ''
-            }`}
-          >
-            <span>{t.label}</span>
-            {t.id === 'trash' && trashedTransactions.length > 0 && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-expense-soft text-expense tabular-nums">
-                {trashedTransactions.length}
+      {/* 3-Tab Segmented Slider: 最近录入 | 周期账单 | 回收站 */}
+      <SegmentedSlider<TxTab>
+        variant="card"
+        ariaLabel="票夹视图切换"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'recent', label: '最近录入' },
+          { value: 'period', label: '周期账单' },
+          {
+            value: 'trash',
+            label: (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <span>回收站</span>
+                {trashedTransactions.length > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-expense-soft text-expense tabular-nums">
+                    {trashedTransactions.length}
+                  </span>
+                )}
               </span>
-            )}
-          </button>
-        ))}
-      </div>
+            ),
+          },
+        ]}
+        className="grid grid-cols-3 sm:inline-grid sm:min-w-[340px] text-xs sm:text-sm font-medium"
+        buttonClassName="px-3 sm:px-5 py-2 inline-flex items-center justify-center"
+      />
 
       {tab === 'trash' && (
         <div className="glass-card rounded-[18px] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
@@ -289,7 +290,7 @@ export function TransactionsView() {
         />
       )}
 
-      <div className="glass-card rounded-[18px] p-4 sm:p-6 space-y-4">
+      <div className="glass-card rounded-[18px] p-3 sm:p-6 space-y-4">
         {tab === 'recent' && <h2 className="font-serif-display text-xl font-semibold text-main">最近录入</h2>}
 
         <TxFilterToolbar
