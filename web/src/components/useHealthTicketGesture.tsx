@@ -15,9 +15,9 @@ export const HEALTH_ENTRY_COLORS = {
 
 export const TEAR_COMPLETE_PX = 90;
 export const REATTACH_THRESHOLD_PX = 34;
-export const REATTACH_MAX_PX = 56;
+const REATTACH_MAX_PX = 56;
 export const DISCARD_THRESHOLD_PX = 56;
-export const DISCARD_MAX_PX = 104;
+const DISCARD_MAX_PX = 104;
 
 export function TornStampHalf({ side }: { side: 'left' | 'right' }) {
   return (

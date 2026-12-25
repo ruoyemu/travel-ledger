@@ -60,7 +60,7 @@ export function purgeExpiredTrash(): number {
   return Number(res.changes || 0);
 }
 
-export async function dispatchDueReminders(): Promise<void> {
+async function dispatchDueReminders(): Promise<void> {
   const db = getDb();
   const today = todayIsoDate();
   const now = new Date();

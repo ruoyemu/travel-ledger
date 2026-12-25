@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-export const ICON_MAP: Record<string, ComponentType<LucideProps>> = {
+const ICON_MAP: Record<string, ComponentType<LucideProps>> = {
   utensils: Utensils,
   'shopping-bag': ShoppingBag,
   car: Car,
@@ -63,43 +63,6 @@ export const ICON_MAP: Record<string, ComponentType<LucideProps>> = {
   'gamepad-2': Gamepad2,
   tag: Tag,
 };
-
-export const CATEGORY_ICON_CHOICES = [
-  'utensils',
-  'coffee',
-  'shopping-bag',
-  'car',
-  'headphones',
-  'home',
-  'heart-pulse',
-  'repeat',
-  'gift',
-  'plane',
-  'paw-print',
-  'book-open',
-  'dumbbell',
-  'film',
-  'gamepad-2',
-  'briefcase',
-  'sparkles',
-  'trending-up',
-  'rotate-ccw',
-  'tag',
-];
-
-export const CATEGORY_COLOR_CHOICES = [
-  '#f97316',
-  '#ec4899',
-  '#3b82f6',
-  '#8b5cf6',
-  '#14b8a6',
-  '#ef4444',
-  '#6366f1',
-  '#10b981',
-  '#06b6d4',
-  '#f59e0b',
-  '#64748b',
-];
 
 export function DynamicIcon({ name, className = 'w-4 h-4' }: { name: string; className?: string }) {
   const IconComp = ICON_MAP[name] || Tag;

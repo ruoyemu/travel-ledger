@@ -15,7 +15,7 @@ function resolveAppVersion(): string {
   } catch {
     // fallback when building outside a git checkout
   }
-  return '2.4.1';
+  return '2.4.2';
 }
 
 export default defineConfig({

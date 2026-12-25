@@ -1,7 +1,7 @@
 import { isCapacitorNative } from './format';
 import { APP_VERSION } from './ledgerBackup';
 
-export const GITHUB_REPO = 'ruoyemu/travel-ledger';
+const GITHUB_REPO = 'ruoyemu/travel-ledger';
 const IGNORED_VERSION_KEY = 'travel_ledger_ignored_update_version';
 const CONFIGURED_PROXY_BASE = ((import.meta.env.VITE_UPDATER_BASE_URL as string | undefined) || '')
   .trim()
@@ -93,20 +93,20 @@ export function getNativeUpdaterPlugin(): AppUpdaterNativePlugin | null {
   return cap?.Plugins?.AppUpdater ?? null;
 }
 
-export function normalizeVersion(raw: string): string {
+function normalizeVersion(raw: string): string {
   return String(raw || '')
     .trim()
     .replace(/^IS\s+/i, '')
     .replace(/^v/i, '');
 }
 
-export function versionToCode(raw: string): number {
+function versionToCode(raw: string): number {
   const m = normalizeVersion(raw).match(/^(\d+)\.(\d+)\.(\d+)/);
   if (!m) return 0;
   return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
 }
 
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const pa = normalizeVersion(a)
     .split(/[^\d]+/)
     .filter(Boolean)
@@ -131,7 +131,7 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function getCurrentCleanVersion(): string {
+function getCurrentCleanVersion(): string {
   return normalizeVersion(APP_VERSION);
 }
 

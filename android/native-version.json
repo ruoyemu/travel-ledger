@@ -1,4 +1,4 @@
 {
-  "minNativeVersionCode": 20400,
+  "minNativeVersionCode": 20402,
   "note": "Bump minNativeVersionCode whenever android/ native code, permissions, or Capacitor plugins change so older APKs upgrade via full APK install."
 }

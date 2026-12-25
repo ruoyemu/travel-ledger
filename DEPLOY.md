@@ -39,11 +39,11 @@
    git push -u origin main
    ```
 2. 打开 GitHub 仓库 → **Actions** → 点击 **Build Android APK (旅费账簿)**（每次 push 会自动运行，也可随时手动点 **Run workflow**）。
-3. 构建完成后，在底部 **Artifacts** 区域下载 **`TravelLedger-IS-2.3.0-android-apk`**，解压即可得到 `TravelLedger-IS-2.3.0-android.apk`，直接发给安卓手机安装。
+3. 构建完成后，在底部 **Artifacts** 区域下载 **`TravelLedger-IS-<版本号>-release-assets`**，解压即可得到安装包、热更新包与 `update.json`。
 4. 如需生成公开直链下载页，只需打一个版本标签并推送：
    ```powershell
-   git tag v2.3.0
-   git push origin v2.3.0
+   git tag v2.4.1
+   git push origin v2.4.1
    ```
    工作流会自动在 GitHub **Releases** 页面发布带 `.apk`、`web-bundle.zip` 与 `update.json` 的正式版本，客户端软件将自动检测并支持双轨更新（前端热更新 / APK 覆盖升级）。
 

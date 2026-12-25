@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-ledger-shell-is-2.4.1';
+const CACHE_NAME = 'travel-ledger-shell-is-2.4.2';
 const APP_SHELL = [
   '/',
   '/index.html',

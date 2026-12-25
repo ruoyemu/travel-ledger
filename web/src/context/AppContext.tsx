@@ -178,6 +178,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const wall = document.getElementById('app-wallpaper');
     const overlay = document.getElementById('app-wallpaper-overlay');
     if (!wall || !overlay) return;
+    document.documentElement.classList.toggle('has-custom-wallpaper', Boolean(wp));
     if (!wp) {
       wall.style.backgroundImage = '';
       overlay.style.background = 'transparent';
@@ -190,17 +191,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const didHydrateRef = useRef(false);
+
   useEffect(() => {
-    void loadLocalWallpaper().then(applyWallpaperDom);
     if (init.settings) {
       document.documentElement.setAttribute('data-theme', init.settings.theme);
       document.documentElement.style.setProperty('--glass-blur', `${init.settings.glassBlur}px`);
       document.documentElement.style.setProperty('--card-alpha', (init.settings.cardOpacity / 100).toFixed(2));
     }
+    const raf = window.requestAnimationFrame(() => {
+      void loadLocalWallpaper().then(applyWallpaperDom);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [applyWallpaperDom, init.settings]);
 
   useEffect(() => {
     if (!settings) return;
+    if (!didHydrateRef.current) {
+      didHydrateRef.current = true;
+      return;
+    }
     try {
       const payload: PersistedState = {
         accounts,

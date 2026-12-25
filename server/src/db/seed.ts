@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { generateId, generateToken } from '../utils/crypto.js';
 
-export const DEFAULT_EXPENSE_CATEGORIES = [
+const DEFAULT_EXPENSE_CATEGORIES = [
   { id: 'food', name: '餐饮美食', icon: 'utensils', color: '#f97316', budgetCents: 220000 },
   { id: 'shopping', name: '日用购物', icon: 'shopping-bag', color: '#ec4899', budgetCents: 150000 },
   { id: 'transport', name: '交通出行', icon: 'car', color: '#3b82f6', budgetCents: 60000 },
@@ -12,7 +12,7 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   { id: 'other', name: '其他支出', icon: 'more-horizontal', color: '#64748b', budgetCents: 50000 },
 ];
 
-export const DEFAULT_INCOME_CATEGORIES = [
+const DEFAULT_INCOME_CATEGORIES = [
   { id: 'salary', name: '工资薪金', icon: 'briefcase', color: '#10b981', budgetCents: 0 },
   { id: 'freelance', name: '副业收入', icon: 'sparkles', color: '#06b6d4', budgetCents: 0 },
   { id: 'invest', name: '理财收益', icon: 'trending-up', color: '#f59e0b', budgetCents: 0 },

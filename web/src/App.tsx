@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
-import { UpdateProvider } from './context/UpdateContext';
+import { UpdateProvider, useUpdater } from './context/UpdateContext';
 import { useMobileBackNavigation } from './hooks/useMobileBackNavigation';
 import { SidebarAndNav } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
-import { UpdateOverlay } from './components/UpdateOverlay';
 import { DashboardView } from './views/DashboardView';
 
 const loadTransactionsView = () => import('./views/TransactionsView').then((m) => ({ default: m.TransactionsView }));
@@ -26,6 +25,17 @@ const EntryModal = lazy(() => import('./components/EntryModal').then((m) => ({ d
 const AccountModals = lazy(() => import('./components/AccountModal').then((m) => ({ default: m.AccountModals })));
 const ScheduleModals = lazy(() => import('./components/ScheduleModals').then((m) => ({ default: m.ScheduleModals })));
 const CsvImportModal = lazy(() => import('./components/CsvImportModal').then((m) => ({ default: m.CsvImportModal })));
+const UpdateOverlay = lazy(() => import('./components/UpdateOverlay').then((m) => ({ default: m.UpdateOverlay })));
+
+function LazyUpdateOverlayHost() {
+  const { modalOpen, pwaBannerVisible } = useUpdater();
+  if (!modalOpen && !pwaBannerVisible) return null;
+  return (
+    <Suspense fallback={null}>
+      <UpdateOverlay />
+    </Suspense>
+  );
+}
 
 function AppShell() {
   const {
@@ -51,23 +61,15 @@ function AppShell() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Warm the other 3 bottom-dock tabs during idle time after first paint so dock scrubbing stays instant
+  // Stagger-warm the other 3 bottom-dock tabs only after initial cold boot settles
   useEffect(() => {
-    const prefetch = () => {
-      void loadTransactionsView();
-      void loadHealthView();
-      void loadAccountsView();
+    const timers: number[] = [];
+    timers.push(window.setTimeout(() => void loadTransactionsView(), 3500));
+    timers.push(window.setTimeout(() => void loadHealthView(), 3900));
+    timers.push(window.setTimeout(() => void loadAccountsView(), 4300));
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
     };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(prefetch, { timeout: 1500 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(prefetch, 600);
-    return () => window.clearTimeout(timer);
   }, []);
 
   const hasAccountModal = addAccountOpen || calibrateAccountTarget !== null;
@@ -117,7 +119,7 @@ export function App() {
         <div id="app-wallpaper" />
         <div id="app-wallpaper-overlay" />
         <AppShell />
-        <UpdateOverlay />
+        <LazyUpdateOverlayHost />
         <ToastContainer />
       </UpdateProvider>
     </AppProvider>

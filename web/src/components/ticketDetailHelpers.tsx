@@ -9,15 +9,11 @@ import {
 import type { TicketDetailTarget } from '../context/AppContext';
 import { daysBetweenIso, fmtCents } from '../utils/format';
 import { DynamicIcon } from '../utils/icons';
+import { HEALTH_ENTRY_COLORS } from './useHealthTicketGesture';
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
-export const HEALTH_COLORS = {
-  plan: '#d97706',
-  sub: '#6366f1',
-  lend: '#059669',
-  borrow: '#e11d48',
-};
+export const HEALTH_COLORS = HEALTH_ENTRY_COLORS;
 
 const SOURCE_LABELS: Record<string, string> = {
   manual: '手动记账',
@@ -90,7 +86,7 @@ export function formatRelativeDay(iso: string, today: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-export function extractTimeHHmm(createdAt?: string): string | undefined {
+function extractTimeHHmm(createdAt?: string): string | undefined {
   if (!createdAt) return undefined;
   const d = new Date(createdAt);
   if (Number.isNaN(d.getTime())) return undefined;

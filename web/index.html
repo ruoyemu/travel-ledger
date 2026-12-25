@@ -15,11 +15,52 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <style>
-    html, body { background-color: #f3efe7; }
+    html, body { margin: 0; background-color: #f3efe7; color: #282622; font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", -apple-system, sans-serif; }
+    html[data-theme="obsidian"], html[data-theme="obsidian"] body { background-color: #1b1c1a; color: #e9e4d9; }
+    html[data-theme="aurora"], html[data-theme="aurora"] body { background-color: #0d111f; color: #f8fafc; }
+    html[data-theme="latte"], html[data-theme="latte"] body { background-color: #f4f7fb; color: #0f172a; }
+    html[data-theme="sakura"], html[data-theme="sakura"] body { background-color: #faf2f5; color: #35192e; }
+    .boot-shell { max-width: 680px; margin: 0 auto; padding: 14px 16px 32px; }
+    .boot-bar { display: flex; align-items: center; gap: 10px; height: 48px; margin-bottom: 14px; }
+    .boot-logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(140deg, #1d1a29 0%, #302847 100%); display: flex; align-items: center; justify-content: center; color: #f9ebd0; flex-shrink: 0; }
+    .boot-title { font-size: 16.5px; font-weight: 600; letter-spacing: -0.02em; }
+    .boot-card { border-radius: 20px; background: rgba(254, 252, 247, 0.88); border: 1px solid rgba(180, 168, 150, 0.28); margin-bottom: 16px; overflow: hidden; }
+    html[data-theme="obsidian"] .boot-card, html[data-theme="aurora"] .boot-card { background: rgba(36, 37, 33, 0.78); border-color: rgba(255, 255, 255, 0.1); }
+    .boot-line { border-radius: 999px; background: rgba(140, 134, 124, 0.16); }
   </style>
+  <script>
+    try {
+      var raw = localStorage.getItem('moneybook_local_state_v1');
+      if (raw) {
+        var m = raw.match(/"theme"\s*:\s*"(mist|obsidian|latte|aurora|sakura)"/);
+        if (m && m[1]) document.documentElement.setAttribute('data-theme', m[1]);
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body class="antialiased">
-  <div id="root"></div>
+  <div id="root">
+    <div class="boot-shell" aria-busy="true" aria-label="正在打开旅费账簿">
+      <div class="boot-bar">
+        <div class="boot-logo">
+          <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
+            <path d="M16 4.2 L18.45 13.55 L27.8 16 L18.45 18.45 L16 27.8 L13.55 18.45 L4.2 16 L13.55 13.55 Z" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="boot-title">旅费账簿</div>
+      </div>
+      <div class="boot-card" style="height: 156px; padding: 18px;">
+        <div class="boot-line" style="width: 34%; height: 12px; margin-bottom: 14px;"></div>
+        <div class="boot-line" style="width: 68%; height: 20px; margin-bottom: 18px;"></div>
+        <div class="boot-line" style="width: 48%; height: 12px;"></div>
+      </div>
+      <div class="boot-card" style="height: 184px; padding: 18px;">
+        <div class="boot-line" style="width: 28%; height: 12px; margin-bottom: 16px;"></div>
+        <div class="boot-line" style="width: 82%; height: 28px; margin-bottom: 18px;"></div>
+        <div class="boot-line" style="width: 60%; height: 12px;"></div>
+      </div>
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

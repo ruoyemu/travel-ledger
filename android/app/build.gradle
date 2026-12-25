@@ -7,8 +7,8 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-def ciVersionCode = project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 20401
-def ciVersionName = project.hasProperty('appVersionName') ? project.property('appVersionName').toString() : "2.4.1"
+def ciVersionCode = project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 20402
+def ciVersionName = project.hasProperty('appVersionName') ? project.property('appVersionName').toString() : "2.4.2"
 
 def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 def hasReleaseKeystore = releaseKeystorePath != null && !releaseKeystorePath.trim().isEmpty() && file(releaseKeystorePath).exists()

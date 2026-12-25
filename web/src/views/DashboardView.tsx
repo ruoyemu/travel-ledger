@@ -1,14 +1,29 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
-import { api } from '../api/client';
 import { BillTicketStub } from '../components/BillTicketStub';
 import { TicketDeckCard } from '../components/TicketDeckCard';
 import { useApp } from '../context/AppContext';
 import { fmtCents, getWeekRange, subscriptionMonthlyCents } from '../utils/format';
-import { DashboardCategorySection } from './dashboard/DashboardCategorySection';
 import { DashboardKpiCard } from './dashboard/DashboardKpiCard';
 import { DashboardOverviewGrid } from './dashboard/DashboardOverviewGrid';
-import { DashboardRhythmSection } from './dashboard/DashboardRhythmSection';
+
+const loadRhythmSection = () =>
+  import('./dashboard/DashboardRhythmSection').then((m) => ({ default: m.DashboardRhythmSection }));
+const loadCategorySection = () =>
+  import('./dashboard/DashboardCategorySection').then((m) => ({ default: m.DashboardCategorySection }));
+
+const DashboardRhythmSection = lazy(loadRhythmSection);
+const DashboardCategorySection = lazy(loadCategorySection);
+
+function DashboardSectionSkeleton({ heightClass }: { heightClass: string }) {
+  return (
+    <div className={`glass-card rounded-[20px] p-5 sm:p-6 ${heightClass} flex flex-col justify-between`}>
+      <div className="h-4 w-32 rounded-full bg-subtle" />
+      <div className="flex-1 my-4 rounded-[14px] bg-subtle/70" />
+      <div className="h-3 w-48 rounded-full bg-subtle" />
+    </div>
+  );
+}
 
 type FlowFocus = 'expense' | 'income';
 
@@ -39,6 +54,21 @@ export function DashboardView() {
   const [budgetExpanded, setBudgetExpanded] = useState(false);
   const [healthExpanded, setHealthExpanded] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
+
+  // Defer loading below-the-fold Chart.js sections until after initial paint settles
+  useEffect(() => {
+    let timer = 0;
+    const raf = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        void loadRhythmSection();
+        void loadCategorySection();
+      }, 280);
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
 
   const now = new Date();
   const curYear = now.getFullYear();
@@ -141,6 +171,7 @@ export function DashboardView() {
       return;
     }
     try {
+      const { api } = await import('../api/client');
       await api.updateSettings({ monthlyBudgetCents: Math.round(val * 100) });
       setBudgetExpanded(false);
       await refreshAll();
@@ -201,28 +232,32 @@ export function DashboardView() {
         openHealthCategory={openHealthCategory}
       />
 
-      <DashboardRhythmSection
-        weekRange={curWeekRange}
-        weekTxs={weekTxs}
-        catMap={catMap}
-        displayCurrency={displayCurrency}
-        convertCnyToDisplay={convertCnyToDisplay}
-        privacyMask={privacyMask}
-        theme={settings?.theme}
-        fmtDisp={fmtDisp}
-      />
-
-      <div className="space-y-6">
-        <DashboardCategorySection
-          periodLabel={curMonthLabel}
-          monthTxs={monthTxs}
+      <Suspense fallback={<DashboardSectionSkeleton heightClass="min-h-[248px]" />}>
+        <DashboardRhythmSection
+          weekRange={curWeekRange}
+          weekTxs={weekTxs}
           catMap={catMap}
-          accMap={accMap}
+          displayCurrency={displayCurrency}
+          convertCnyToDisplay={convertCnyToDisplay}
           privacyMask={privacyMask}
           theme={settings?.theme}
           fmtDisp={fmtDisp}
-          openTicketDetail={openTicketDetail}
         />
+      </Suspense>
+
+      <div className="space-y-6">
+        <Suspense fallback={<DashboardSectionSkeleton heightClass="min-h-[320px]" />}>
+          <DashboardCategorySection
+            periodLabel={curMonthLabel}
+            monthTxs={monthTxs}
+            catMap={catMap}
+            accMap={accMap}
+            privacyMask={privacyMask}
+            theme={settings?.theme}
+            fmtDisp={fmtDisp}
+            openTicketDetail={openTicketDetail}
+          />
+        </Suspense>
 
         <div className="w-full border-t border-hairline pt-6 space-y-4">
           <div className="flex items-center justify-between gap-2">

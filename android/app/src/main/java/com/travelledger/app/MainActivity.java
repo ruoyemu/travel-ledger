@@ -2,25 +2,49 @@ package com.travelledger.app;
 
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final long SPLASH_FALLBACK_TIMEOUT_MS = 2200L;
+    private static volatile boolean firstPaintReady = false;
+
+    public static void markFirstPaintReady() {
+        firstPaintReady = true;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        firstPaintReady = false;
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        splashScreen.setKeepOnScreenCondition(() -> !firstPaintReady);
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> firstPaintReady = true,
+            SPLASH_FALLBACK_TIMEOUT_MS
+        );
+
         registerPlugin(AppUpdaterPlugin.class);
         OtaBundleStore.StartupDecision ota = OtaBundleStore.resolveStartup(this);
         OtaBundleStore.syncCapacitorServerPath(this, ota.basePath);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView webView = getBridge().getWebView();
+            webView.setBackgroundColor(Color.parseColor("#F3EFE7"));
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+        }
 
         if (ota.basePath != null && getBridge() != null) {
             if (ota.needsWatchdog) {
