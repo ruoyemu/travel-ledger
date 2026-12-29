@@ -24,8 +24,13 @@ import {
   type UserSettings,
 } from '../../../shared/types';
 import { createCleanBundle, createDemoBundle, hasDemoSampleData } from '../data/demoData';
-import { convertCents, loadLocalWallpaper, saveLocalWallpaper, todayIso } from '../utils/format';
-import { applyWallpaperToDom, type LocalWallpaper } from '../utils/wallpaper';
+import { convertCents, todayIso } from '../utils/format';
+import {
+  applyWallpaperToDom,
+  loadLocalWallpaper,
+  saveLocalWallpaper,
+  type LocalWallpaper,
+} from '../utils/wallpaper';
 import { readAndParseLedgerBackupFile } from '../utils/ledgerBackup';
 import { clampDayInMonth, computeLocalHealthAlerts } from '../utils/ledgerMath';
 import {
@@ -218,7 +223,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trashedSubscriptions,
       loans,
       trashedLoans,
-      healthAlerts,
       settings,
       fxRates,
     });
@@ -233,7 +237,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     trashedSubscriptions,
     loans,
     trashedLoans,
-    healthAlerts,
     settings,
     fxRates,
   ]);

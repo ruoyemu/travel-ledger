@@ -15,21 +15,21 @@ export function formatMoney(cents: number, currency: CurrencyCode = 'CNY'): stri
   return `${sign}${sym}${abs}`;
 }
 
-export function todayIsoDate(): string {
-  const d = new Date();
+function formatIsoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 
+export function todayIsoDate(): string {
+  return formatIsoDate(new Date());
+}
+
 export function daysAgoIsoDate(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return formatIsoDate(d);
 }
 
 export function advanceSubscriptionDate(isoDate: string, cycle: '每月' | '每季' | '每年'): string {

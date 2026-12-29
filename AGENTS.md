@@ -10,8 +10,11 @@
 - **文件大小拦截**：提交被 `.git/hooks/pre-commit`（`scripts/check-file-size.mjs`）拒绝时，照报错把超过 20 KB（约 5,000 tokens）的文件按功能拆小后再提交，不绕过钩子。
 - **提交署名**：Git 提交信息末尾保留 `Co-authored-by: Gemini <176961590+gemini-code-assist[bot]@users.noreply.github.com>`，使 GitHub 仓库贡献列表显示 Gemini。
 - **先搜再写**：写新函数、业务规则或公共 UI 前，先搜项目里有没有现成的：
-  - 金额格式化、8 币种汇率换算、周期订阅月均折算、Capacitor 原生环境判断 → `web/src/utils/format.ts`
-  - 账本快照生成、外键完整性校验、CSV/JSON 导出恢复与 AES 加密 → `web/src/utils/ledgerBackup.ts`（JSON 恢复调用 `useApp().restoreLedgerFromJsonFile`）
+  - 金额格式化、8 币种汇率换算、周期订阅月均折算、ISO 日期与 Capacitor 原生判断 → `web/src/utils/format.ts`
+  - 本地 ID 生成、账户余额增减、实时账本体检、月末钳位与日期校验 → `web/src/utils/ledgerMath.ts`
+  - 本地壁纸 IndexedDB 存取、图片压缩与 DOM 渲染 → `web/src/utils/wallpaper.ts`
+  - 账本快照生成、外键校验、CSV/JSON 导出恢复与 AES 加密 → `web/src/utils/ledgerBackup.ts`（CSV 编码与 RFC-4180 解析见 `web/src/utils/csvLocalParser.ts`）
+  - 弹窗滚动锁与 Escape 栈 → `web/src/hooks/useModalBehavior.ts`
   - 多货币 8 币种表格切换与自定义汇率面板 → `web/src/components/CurrencySwitcherPanel.tsx`
   - 双轨应用内自动更新（Web 热更新 / APK 升级）与 Cloudflare 代理 → `web/src/utils/appUpdater.ts`、`cloudflare-updater/handler.js`
 - **保留原始参考**：不要修改根目录参考文件（如存在 `template.html`）。

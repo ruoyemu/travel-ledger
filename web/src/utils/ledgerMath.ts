@@ -1,7 +1,6 @@
 import type {
   AccountItem,
   HealthAlert,
-  SubscriptionCycle,
   SubscriptionItem,
   TransactionItem,
 } from '../../../shared/types';
@@ -22,17 +21,6 @@ export function isValidIsoDate(value: string): boolean {
   if (!y || m < 1 || m > 12 || d < 1 || d > 31) return false;
   const dt = new Date(y, m - 1, d);
   return dt.getFullYear() === y && dt.getMonth() + 1 === m && dt.getDate() === d;
-}
-
-export function advanceSubscriptionDateLocal(isoDate: string, cycle: SubscriptionCycle): string {
-  const base = isValidIsoDate(isoDate) ? isoDate : todayIso();
-  const [y, m, d] = base.split('-').map(Number);
-  const monthsToAdd = cycle === '每年' ? 12 : cycle === '每季' ? 3 : 1;
-  const totalMonths = y * 12 + (m - 1) + monthsToAdd;
-  const nextYear = Math.floor(totalMonths / 12);
-  const nextMonth = (totalMonths % 12) + 1;
-  const nextDay = clampDayInMonth(nextYear, nextMonth, d);
-  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`;
 }
 
 /**

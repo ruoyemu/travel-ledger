@@ -250,14 +250,6 @@ body {
       var(--shadow-card);
   }
 
-  .glass-card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.65),
-      var(--shadow-raised);
-    border-color: color-mix(in srgb, var(--accent) 36%, var(--card-border));
-  }
-
   /* Floating Frosted Capsule Mobile Dock */
   .floating-dock {
     background: rgba(var(--card-rgb), 0.84);
@@ -295,14 +287,6 @@ body {
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border-right: 1px solid var(--card-border);
-  }
-
-  .glass-nav-mobile {
-    background: rgba(var(--card-rgb), 0.95);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid var(--card-border);
-    box-shadow: var(--shadow-raised);
   }
 
   .glass-header-mobile {
@@ -432,11 +416,6 @@ body {
   animation: springPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Ambient Header Glow Transition */
-.ambient-glow {
-  transition: background 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @layer utilities {
   .text-main { color: var(--text-primary); }
   .text-sub { color: var(--text-secondary); }
@@ -484,6 +463,3 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 .view-enter { animation: fadeSlideUp 0.22s ease-out; }
-
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

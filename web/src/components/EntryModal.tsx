@@ -3,7 +3,7 @@ import { ArrowLeft, MessageSquareText, ScanLine, X } from 'lucide-react';
 import { CURRENCY_SYMBOLS, type TransactionType } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
 import { useModalBehavior } from '../hooks/useModalBehavior';
-import { todayIso } from '../utils/format';
+import { formatDateIso, todayIso } from '../utils/format';
 import { DynamicIcon } from '../utils/icons';
 import { SegmentedSlider } from './SegmentedSlider';
 import { EntryChatTab, EntryVisionTab, type ChatCandidate, type VisionCandidate } from './entry/EntryAiTabs';
@@ -18,10 +18,7 @@ import {
 function offsetDateIso(offsetDays: number): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return formatDateIso(d);
 }
 
 export function EntryModal() {

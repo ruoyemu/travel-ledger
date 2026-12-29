@@ -1,4 +1,4 @@
-/* Physical Ticket-Stub Side Notches */
+/* Physical Ticket-Stub Card Elevation */
 .ticket-stub {
   box-shadow:
     0 14px 32px rgba(34, 28, 22, 0.14),
@@ -10,19 +10,6 @@
     box-shadow 0.32s ease;
 }
 
-.ticket-notch-l,
-.ticket-notch-r {
-  position: absolute;
-  top: 56%;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.ticket-notch-l { left: -8px; }
-.ticket-notch-r { right: -8px; }
-
 /* Paper-Receipt Sawtooth Zigzag Edge (Entry Modal) */
 .receipt-sawtooth {
   position: relative;
@@ -32,7 +19,7 @@
   line-height: 0;
 }
 
-/* Wallet Card Sheen & Spring Stacking */
+/* Account Card Sheen & Elevation */
 .wallet-card {
   position: relative;
   overflow: hidden;
@@ -52,14 +39,6 @@
   background: radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.26), transparent 44%),
               linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.12) 100%);
   pointer-events: none;
-}
-
-@keyframes waxSpark {
-  0% { transform: translate(0, 0) scale(1); opacity: 0.95; }
-  100% { transform: translate(var(--sx, 0px), var(--sy, -24px)) scale(0.15); opacity: 0; }
-}
-.wax-spark {
-  animation: waxSpark 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes stampSlam {
@@ -148,18 +127,4 @@
     transparent 88%
   );
   background-size: 160% 100%;
-}
-
-.peel-film-curl {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.72) 52%,
-    rgba(255, 255, 255, 0.94) 84%,
-    rgba(220, 228, 240, 0.96) 100%
-  );
-  box-shadow:
-    -6px 0 18px rgba(15, 23, 42, 0.14),
-    8px 0 22px rgba(15, 23, 42, 0.24),
-    inset 1px 0 0 rgba(255, 255, 255, 0.85);
 }

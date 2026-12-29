@@ -2,7 +2,7 @@
   "name": "moneybook",
   "version": "1.0.0",
   "private": true,
-  "description": "MoneyBook — Multi-user personal finance app with React 19, Node.js 22, SQLite WAL, PWA, BYOK AI Vision & MCP Server",
+  "description": "旅费账簿 (Travel Ledger) — Local-first personal & travel finance app with React 19, Tailwind v4, Capacitor Android & optional Node.js 24+ SQLite WAL backend",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev --workspace=server\" \"npm run dev --workspace=web\"",
     "dev:server": "npm run dev --workspace=server",

@@ -59,7 +59,6 @@ export interface PersistedState {
   trashedSubscriptions: SubscriptionItem[];
   loans: LoanItem[];
   trashedLoans: LoanItem[];
-  healthAlerts: HealthAlert[];
   settings: UserSettings;
   fxRates: FxRateMap;
 }
@@ -82,7 +81,6 @@ export function loadInitialBundle(): PersistedState {
           trashedSubscriptions: Array.isArray(parsed.trashedSubscriptions) ? parsed.trashedSubscriptions : [],
           loans: Array.isArray(parsed.loans) ? parsed.loans : fallback.loans,
           trashedLoans: Array.isArray(parsed.trashedLoans) ? parsed.trashedLoans : [],
-          healthAlerts: Array.isArray(parsed.healthAlerts) ? parsed.healthAlerts : fallback.healthAlerts,
           settings: parsed.settings ? { ...fallback.settings, ...parsed.settings } : fallback.settings,
           fxRates: parsed.fxRates
             ? {
@@ -107,7 +105,6 @@ export function loadInitialBundle(): PersistedState {
     trashedSubscriptions: [],
     loans: fallback.loans,
     trashedLoans: [],
-    healthAlerts: fallback.healthAlerts,
     settings: fallback.settings,
     fxRates: fallback.fxRates,
   };

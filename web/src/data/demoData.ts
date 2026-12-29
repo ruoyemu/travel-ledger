@@ -3,17 +3,13 @@ import {
   type AccountItem,
   type CategoryItem,
   type FxRateMap,
-  type HealthAlert,
   type LoanItem,
   type PlannedExpenseItem,
   type SubscriptionItem,
   type TransactionItem,
   type UserSettings,
 } from '../../../shared/types';
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
+import { formatDateIso } from '../utils/format';
 
 export function createDemoBundle(): {
   accounts: AccountItem[];
@@ -23,7 +19,6 @@ export function createDemoBundle(): {
   plannedExpenses: PlannedExpenseItem[];
   subscriptions: SubscriptionItem[];
   loans: LoanItem[];
-  healthAlerts: HealthAlert[];
   settings: UserSettings;
   fxRates: FxRateMap;
 } {
@@ -32,15 +27,11 @@ export function createDemoBundle(): {
   const m = now.getMonth() + 1;
   const maxDay = new Date(y, m, 0).getDate();
   const curDay = Math.min(now.getDate(), maxDay);
-  const ym = `${y}-${pad2(m)}`;
   const d = (offsetFromToday: number) => {
     const target = Math.max(1, Math.min(maxDay, curDay + offsetFromToday));
-    return `${ym}-${pad2(target)}`;
+    return formatDateIso(new Date(y, m - 1, target));
   };
-  const futureDate = (daysAhead: number) => {
-    const dt = new Date(y, m - 1, curDay + daysAhead);
-    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-  };
+  const futureDate = (daysAhead: number) => formatDateIso(new Date(y, m - 1, curDay + daysAhead));
   const nowIso = now.toISOString();
 
   const categories: CategoryItem[] = [
@@ -107,12 +98,6 @@ export function createDemoBundle(): {
     { id: 'demo_l2', person: '陈雨桐', direction: 'borrow', amountCents: 35000, currency: 'CNY', accountId: 'alipay', date: d(-3), note: '聚餐 AA 暂未转回', settled: false, settledAt: null },
   ];
 
-  const healthAlerts: HealthAlert[] = [
-    { id: 'demo_h1', kind: 'duplicate', severity: 'amber', title: '疑似重复记账 (1)', detail: '两笔「星巴克太妃榛果拿铁」同日同金额 ¥38.00', targetView: 'transactions' },
-    { id: 'demo_h2', kind: 'large_expense', severity: 'rose', title: '大额支出关注 (1)', detail: 'Sony 降噪耳机 ¥1,599.00，占本月总支出约 33%', targetView: 'transactions' },
-    { id: 'demo_h3', kind: 'sub_due', severity: 'indigo', title: '订阅即将到期 (2)', detail: 'Apple iCloud+ 与 AI 助手 Pro 近期将自动扣款', targetView: 'health' },
-  ];
-
   const settings: UserSettings = {
     theme: 'mist',
     glassBlur: 16,
@@ -146,7 +131,6 @@ export function createDemoBundle(): {
     plannedExpenses,
     subscriptions,
     loans,
-    healthAlerts,
     settings,
     fxRates,
   };
@@ -173,7 +157,6 @@ export function createCleanBundle(
     plannedExpenses: [],
     subscriptions: [],
     loans: [],
-    healthAlerts: [],
     settings: existingSettings ? { ...base.settings, ...existingSettings } : base.settings,
     fxRates: existingFxRates
       ? { ...existingFxRates, rates: { ...DEFAULT_RATES_TO_CNY, ...existingFxRates.rates } }
