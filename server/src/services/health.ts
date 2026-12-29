@@ -68,7 +68,7 @@ export function computeLedgerHealth(userId: string): HealthAlert[] {
   const subs = db.prepare(`
     SELECT id, name, next_date, amount_cents
     FROM subscriptions
-    WHERE user_id = ? AND active = 1
+    WHERE user_id = ? AND active = 1 AND deleted_at IS NULL
     ORDER BY next_date ASC
   `).all(userId) as Array<{ id: string; name: string; next_date: string; amount_cents: number }>;
 

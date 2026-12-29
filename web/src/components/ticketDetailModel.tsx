@@ -88,6 +88,8 @@ export function buildTicketDetailModel(params: {
       catMap,
       accMap,
       transactions,
+      displayCurrency,
+      convertToDisplay,
       privacyMask,
       closeTicketDetail,
       openEntryModal,

@@ -3,6 +3,8 @@ import { Landmark, Scale, X } from 'lucide-react';
 import { CURRENCY_LIST, type AccountType, type CurrencyCode } from '../../../shared/types';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
+import { createLocalId } from '../utils/ledgerMath';
 
 export function AccountModals() {
   const {
@@ -24,6 +26,9 @@ export function AccountModals() {
 
   const [calTarget, setCalTarget] = useState('');
 
+  useModalBehavior(addAccountOpen, () => setAddAccountOpen(false));
+  useModalBehavior(Boolean(calibrateAccountTarget), () => setCalibrateAccountTarget(null));
+
   useEffect(() => {
     if (calibrateAccountTarget) {
       setCalTarget((calibrateAccountTarget.balanceCents / 100).toFixed(2));
@@ -37,7 +42,7 @@ export function AccountModals() {
     }
     const val = Number.parseFloat(balance || '0');
     if (!Number.isFinite(val) || val < 0) {
-      showToast('V1 正资产账户初始余额需 >= 0', 'error');
+      showToast('初始余额不能为负数', 'error');
       return;
     }
     setSubmitting(true);
@@ -47,7 +52,7 @@ export function AccountModals() {
         setAccounts((prev) => [
           ...prev,
           {
-            id: `demo_acc_${Date.now()}`,
+            id: createLocalId('acc'),
             name: name.trim(),
             type,
             currency,
@@ -115,7 +120,7 @@ export function AccountModals() {
       {addAccountOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
           <div onClick={() => setAddAccountOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
-          <div className="relative w-full sm:max-w-md glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 sm:p-6 space-y-4 view-enter">
+          <div className="relative w-full sm:max-w-md max-h-[90dvh] overflow-y-auto glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 space-y-4 view-enter">
             <div className="sm:hidden w-[42px] h-[5px] rounded-full bg-[var(--card-border)] mx-auto -mt-1" />
             <div className="flex items-center justify-between">
               <h3 className="font-serif-display text-xl font-semibold text-main flex items-center gap-2">
@@ -194,7 +199,7 @@ export function AccountModals() {
       {calibrateAccountTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
           <div onClick={() => setCalibrateAccountTarget(null)} className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
-          <div className="relative w-full sm:max-w-md glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 sm:p-6 space-y-4 view-enter">
+          <div className="relative w-full sm:max-w-md max-h-[90dvh] overflow-y-auto glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 space-y-4 view-enter">
             <div className="sm:hidden w-[42px] h-[5px] rounded-full bg-[var(--card-border)] mx-auto -mt-1" />
             <div className="flex items-center justify-between">
               <h3 className="font-serif-display text-xl font-semibold text-main flex items-center gap-2">

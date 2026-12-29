@@ -1,0 +1,165 @@
+/* Physical Ticket-Stub Side Notches */
+.ticket-stub {
+  box-shadow:
+    0 14px 32px rgba(34, 28, 22, 0.14),
+    0 2px 6px rgba(34, 28, 22, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease,
+    box-shadow 0.32s ease;
+}
+
+.ticket-notch-l,
+.ticket-notch-r {
+  position: absolute;
+  top: 56%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.ticket-notch-l { left: -8px; }
+.ticket-notch-r { right: -8px; }
+
+/* Paper-Receipt Sawtooth Zigzag Edge (Entry Modal) */
+.receipt-sawtooth {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  overflow: hidden;
+  line-height: 0;
+}
+
+/* Wallet Card Sheen & Spring Stacking */
+.wallet-card {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 16px 36px rgba(20, 18, 15, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.38);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    filter 0.25s ease;
+}
+.wallet-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.26), transparent 44%),
+              linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.12) 100%);
+  pointer-events: none;
+}
+
+@keyframes waxSpark {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.95; }
+  100% { transform: translate(var(--sx, 0px), var(--sy, -24px)) scale(0.15); opacity: 0; }
+}
+.wax-spark {
+  animation: waxSpark 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes stampSlam {
+  0% { transform: translateY(-50%) scale(1.9) rotate(-18deg); opacity: 0; }
+  60% { transform: translateY(-50%) scale(0.92) rotate(-10deg); opacity: 0.96; }
+  100% { transform: translateY(-50%) scale(1) rotate(-12deg); opacity: 0.9; }
+}
+.stamp-slam {
+  animation: stampSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* =====================================================================
+   Anime Collectible Ticket Stub (Matte Print Style, App Theme Palette)
+   ===================================================================== */
+.laser-ticket-surface {
+  --laser-main-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 3.5%, rgb(var(--card-rgb)));
+  --laser-stub-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 7%, rgb(var(--card-rgb)));
+  background-color: var(--laser-main-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 5px 16px -4px rgba(45, 38, 30, 0.08),
+    0 1.5px 4px rgba(40, 34, 26, 0.04);
+}
+
+.laser-ticket-stub-surface {
+  background-color: var(--laser-stub-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 16px -4px rgba(45, 38, 30, 0.1);
+}
+
+[data-theme="obsidian"] .laser-ticket-surface,
+[data-theme="aurora"] .laser-ticket-surface {
+  --laser-main-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 8%, rgb(var(--card-rgb)));
+  --laser-stub-fill: color-mix(in srgb, var(--ticket-accent, var(--accent)) 13%, rgb(var(--card-rgb)));
+  background-color: var(--laser-main-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 22px -4px rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="obsidian"] .laser-ticket-stub-surface,
+[data-theme="aurora"] .laser-ticket-stub-surface {
+  background-color: var(--laser-stub-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 22px -4px rgba(0, 0, 0, 0.38);
+}
+
+/* Subtle Halftone Dot Grid (tinted strictly by each ticket's own accent color) */
+.laser-halftone {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ticket-accent, var(--accent)) 22%, transparent) 1px,
+    transparent 1.1px
+  );
+  background-size: 9px 9px;
+  mask-image: linear-gradient(120deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.06) 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(120deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.06) 62%, transparent 100%);
+}
+
+/* Slanted Diagonal Accent Stripe (Anime Ticket Signature) */
+.ba-stripe-bar {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.34) 0px,
+    rgba(255, 255, 255, 0.34) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+/* =====================================================================
+   Whole-Card Peel-Off Protective Film (滑动撕膜防偷窥)
+   ===================================================================== */
+.peel-film-sheen {
+  background-image: linear-gradient(
+    118deg,
+    transparent 10%,
+    rgba(255, 255, 255, 0.48) 22%,
+    rgba(255, 255, 255, 0.14) 30%,
+    transparent 40%,
+    transparent 58%,
+    rgba(255, 255, 255, 0.36) 69%,
+    rgba(255, 255, 255, 0.1) 77%,
+    transparent 88%
+  );
+  background-size: 160% 100%;
+}
+
+.peel-film-curl {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.72) 52%,
+    rgba(255, 255, 255, 0.94) 84%,
+    rgba(220, 228, 240, 0.96) 100%
+  );
+  box-shadow:
+    -6px 0 18px rgba(15, 23, 42, 0.14),
+    8px 0 22px rgba(15, 23, 42, 0.24),
+    inset 1px 0 0 rgba(255, 255, 255, 0.85);
+}

@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Archive, Plus } from 'lucide-react';
-import { api } from '../api/client';
 import { CurrencySwitcherButton, CurrencySwitcherPanel } from '../components/CurrencySwitcherPanel';
 import {
   HEALTH_ENTRY_COLORS,
@@ -12,12 +11,26 @@ import { subscriptionMonthlyCents, todayIso } from '../utils/format';
 import { buildHealthEntryMeta, HealthCalendarCard, toUnifiedHealthEntries } from './HealthCalendarCard';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
 import { HealthTrashSection } from './HealthTrashSection';
+import {
+  emptyHealthTrash,
+  executePlanAction,
+  permanentDeleteHealthEntry,
+  recordSubAction,
+  restoreAllHealthTrash,
+  restoreHealthEntry,
+  softDeleteHealthEntry,
+  toggleLoanAction,
+  undoPlanAction,
+  undoSubAction,
+} from './healthActions';
 
 export function HealthView() {
   const {
     isDemoMode,
     accounts,
     setAccounts,
+    transactions,
+    setTransactions,
     plannedExpenses,
     setPlannedExpenses,
     trashedPlans,
@@ -30,6 +43,9 @@ export function HealthView() {
     setLoans,
     trashedLoans,
     setTrashedLoans,
+    fxRates,
+    healthNavNonce,
+    consumePendingHealthCategory,
     displayCurrency,
     convertToDisplay,
     privacyMask,
@@ -48,11 +64,42 @@ export function HealthView() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showTrash, setShowTrash] = useState(false);
   const [currencyPanelOpen, setCurrencyPanelOpen] = useState(false);
-  const [paidSubIds, setPaidSubIds] = useState<string[]>([]);
+
+  // Consume one-shot deep-link filter when arriving from Dashboard overview cards or TicketDeckCard
+  useEffect(() => {
+    const pending = consumePendingHealthCategory();
+    if (pending) {
+      setShowTrash(false);
+      setKindFilter(pending);
+      setSelectedDate(null);
+    }
+  }, [healthNavNonce, consumePendingHealthCategory]);
 
   const today = todayIso();
   const accMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
-  const paidSubSet = useMemo(() => new Set(paidSubIds), [paidSubIds]);
+
+  const actionDeps = {
+    isDemoMode,
+    accounts,
+    setAccounts,
+    transactions,
+    setTransactions,
+    plannedExpenses,
+    setPlannedExpenses,
+    trashedPlans,
+    setTrashedPlans,
+    subscriptions,
+    setSubscriptions,
+    trashedSubscriptions,
+    setTrashedSubscriptions,
+    loans,
+    setLoans,
+    trashedLoans,
+    setTrashedLoans,
+    fxRates,
+    refreshAll,
+    showToast,
+  };
 
   const pendingPlans = plannedExpenses.filter((p) => !p.done);
   const plannedTotal = pendingPlans.reduce((s, p) => s + convertToDisplay(p.amountCents, p.currency), 0);
@@ -103,193 +150,6 @@ export function HealthView() {
     setCalMonth(t.getMonth() + 1);
     setSelectedDate(null);
   };
-
-  async function handleExecutePlan(id: string) {
-    if (isDemoMode) {
-      setPlannedExpenses((prev) => prev.map((p) => (p.id === id ? { ...p, done: true } : p)));
-      showToast('已盖章「完成」并撕开票根', 'success');
-      return;
-    }
-    try {
-      await api.executePlan(id);
-      showToast('已盖章「完成」、撕开票根并生成支出流水', 'success');
-      await refreshAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作失败', 'error');
-    }
-  }
-
-  async function handleUndoPlan(id: string) {
-    if (isDemoMode) {
-      setPlannedExpenses((prev) => prev.map((p) => (p.id === id ? { ...p, done: false } : p)));
-      showToast('已接回票根并撤回计划完成', 'success');
-      return;
-    }
-    try {
-      await api.undoPlan(id);
-      showToast('已接回票根、撤回计划完成并回滚支出流水', 'success');
-      await refreshAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作失败', 'error');
-    }
-  }
-
-  async function handleRecordSub(id: string) {
-    setPaidSubIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    if (isDemoMode) {
-      showToast('本期已盖章「完成」并撕开票根', 'success');
-      return;
-    }
-    try {
-      await api.recordSubscription(id);
-      showToast('已记录本期订阅扣款并推进至下一周期', 'success');
-      await refreshAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作失败', 'error');
-    }
-  }
-
-  function handleUndoSub(id: string) {
-    setPaidSubIds((prev) => prev.filter((item) => item !== id));
-    showToast('已接回票根并撤销本期扣款', 'success');
-  }
-
-  async function handleToggleLoan(id: string) {
-    if (isDemoMode) {
-      const target = loans.find((l) => l.id === id);
-      if (!target) return;
-      const nextSettled = !target.settled;
-      const sign = nextSettled ? 1 : -1;
-      const delta = (target.direction === 'lend' ? target.amountCents : -target.amountCents) * sign;
-      setLoans((prev) => prev.map((l) => (l.id === id ? { ...l, settled: nextSettled } : l)));
-      setAccounts((prev) => prev.map((a) => (a.id === target.accountId ? { ...a, balanceCents: a.balanceCents + delta } : a)));
-      showToast(nextSettled ? '已盖章「完成」并撕开票根' : '已撤销结清并恢复票根', 'success');
-      return;
-    }
-    try {
-      await api.toggleSettleLoan(id);
-      showToast('已更新借贷状态并同步资金账户余额', 'success');
-      await refreshAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作失败', 'error');
-    }
-  }
-
-  async function handleSoftDelete(entry: UnifiedHealthEntry) {
-    if (isDemoMode) {
-      if (entry.kind === 'plan') {
-        setPlannedExpenses((prev) => prev.filter((item) => item.id !== entry.id));
-        setTrashedPlans((prev) => [{ ...entry.data, deletedAt: todayIso() }, ...prev]);
-      } else if (entry.kind === 'sub') {
-        setSubscriptions((prev) => prev.filter((item) => item.id !== entry.id));
-        setTrashedSubscriptions((prev) => [{ ...entry.data, deletedAt: todayIso() }, ...prev]);
-      } else {
-        const target = entry.data;
-        setLoans((prev) => prev.filter((item) => item.id !== entry.id));
-        setTrashedLoans((prev) => [{ ...target, deletedAt: todayIso() }, ...prev]);
-        if (!target.settled) {
-          const revert = target.direction === 'lend' ? target.amountCents : -target.amountCents;
-          setAccounts((prev) => prev.map((a) => (a.id === target.accountId ? { ...a, balanceCents: a.balanceCents + revert } : a)));
-        }
-      }
-      showToast('已移入回收站', 'info');
-      return;
-    }
-
-    if (entry.kind === 'plan') await api.deletePlan(entry.id);
-    else if (entry.kind === 'sub') await api.deleteSubscription(entry.id);
-    else await api.deleteLoan(entry.id);
-    await refreshAll();
-    showToast('已移入回收站', 'info');
-  }
-
-  async function handleRestore(entry: UnifiedHealthEntry) {
-    if (isDemoMode) {
-      if (entry.kind === 'plan') {
-        setTrashedPlans((prev) => prev.filter((p) => p.id !== entry.id));
-        setPlannedExpenses((prev) => [{ ...entry.data, deletedAt: null }, ...prev]);
-      } else if (entry.kind === 'sub') {
-        setTrashedSubscriptions((prev) => prev.filter((s) => s.id !== entry.id));
-        setSubscriptions((prev) => [{ ...entry.data, deletedAt: null }, ...prev]);
-      } else {
-        const target = entry.data;
-        setTrashedLoans((prev) => prev.filter((l) => l.id !== entry.id));
-        setLoans((prev) => [{ ...target, deletedAt: null }, ...prev]);
-        if (!target.settled) {
-          const delta = target.direction === 'lend' ? -target.amountCents : target.amountCents;
-          setAccounts((prev) => prev.map((a) => (a.id === target.accountId ? { ...a, balanceCents: a.balanceCents + delta } : a)));
-        }
-      }
-      showToast('已从回收站恢复', 'success');
-      return;
-    }
-
-    const kindParam = entry.kind === 'plan' ? 'plans' : entry.kind === 'sub' ? 'subscriptions' : 'loans';
-    await api.restoreScheduleItem(kindParam, entry.id);
-    await refreshAll();
-    showToast('已从回收站恢复', 'success');
-  }
-
-  async function handlePermanentDelete(entry: UnifiedHealthEntry) {
-    if (isDemoMode) {
-      if (entry.kind === 'plan') setTrashedPlans((prev) => prev.filter((p) => p.id !== entry.id));
-      else if (entry.kind === 'sub') setTrashedSubscriptions((prev) => prev.filter((s) => s.id !== entry.id));
-      else setTrashedLoans((prev) => prev.filter((l) => l.id !== entry.id));
-      showToast('已彻底删除', 'info');
-      return;
-    }
-
-    const kindParam = entry.kind === 'plan' ? 'plans' : entry.kind === 'sub' ? 'subscriptions' : 'loans';
-    await api.permanentDeleteScheduleItem(kindParam, entry.id);
-    await refreshAll();
-    showToast('已彻底删除', 'info');
-  }
-
-  async function handleRestoreAllTrash() {
-    if (isDemoMode) {
-      setPlannedExpenses((prev) => [...trashedPlans.map((p) => ({ ...p, deletedAt: null })), ...prev]);
-      setSubscriptions((prev) => [...trashedSubscriptions.map((s) => ({ ...s, deletedAt: null })), ...prev]);
-      const toRestoreLoans = trashedLoans;
-      setLoans((prev) => [...toRestoreLoans.map((l) => ({ ...l, deletedAt: null })), ...prev]);
-      setAccounts((prev) =>
-        prev.map((a) => {
-          const delta = toRestoreLoans
-            .filter((l) => !l.settled && l.accountId === a.id)
-            .reduce((s, l) => s + (l.direction === 'lend' ? -l.amountCents : l.amountCents), 0);
-          return delta !== 0 ? { ...a, balanceCents: a.balanceCents + delta } : a;
-        })
-      );
-      setTrashedPlans([]);
-      setTrashedSubscriptions([]);
-      setTrashedLoans([]);
-      showToast('已全部恢复', 'success');
-      return;
-    }
-    await Promise.all([
-      api.restoreAllScheduleTrash('plans'),
-      api.restoreAllScheduleTrash('subscriptions'),
-      api.restoreAllScheduleTrash('loans'),
-    ]);
-    await refreshAll();
-    showToast('已全部恢复回收站事项', 'success');
-  }
-
-  async function handleEmptyTrash() {
-    if (isDemoMode) {
-      setTrashedPlans([]);
-      setTrashedSubscriptions([]);
-      setTrashedLoans([]);
-      showToast('回收站已清空', 'info');
-      return;
-    }
-    await Promise.all([
-      api.emptyScheduleTrash('plans'),
-      api.emptyScheduleTrash('subscriptions'),
-      api.emptyScheduleTrash('loans'),
-    ]);
-    await refreshAll();
-    showToast('回收站已彻底清空', 'info');
-  }
 
   return (
     <section className="space-y-5 view-enter">
@@ -378,10 +238,10 @@ export function HealthView() {
           displayCurrency={displayCurrency}
           convertToDisplay={convertToDisplay}
           privacyMask={privacyMask}
-          onRestore={(entry) => void handleRestore(entry)}
-          onPermanentDelete={(entry) => void handlePermanentDelete(entry)}
-          onRestoreAll={() => void handleRestoreAllTrash()}
-          onEmptyTrash={() => void handleEmptyTrash()}
+          onRestore={(entry) => void restoreHealthEntry(entry, actionDeps)}
+          onPermanentDelete={(entry) => void permanentDeleteHealthEntry(entry, actionDeps)}
+          onRestoreAll={() => void restoreAllHealthTrash(actionDeps)}
+          onEmptyTrash={() => void emptyHealthTrash(actionDeps)}
         />
       ) : (
         <div className="space-y-4">
@@ -426,44 +286,44 @@ export function HealthView() {
               )}
             </div>
 
-          {visibleEntries.length === 0 ? (
-            <div className="glass-card rounded-[20px] py-12 px-4 text-center space-y-2">
-              <div className="text-sm font-semibold text-main">暂无相关财务事项</div>
-              <p className="text-xs text-dim">点击上方「+ 计划 / + 订阅 / + 借款」即可新增记录。</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {visibleEntries.map((entry) => {
-                const { subtitleText, noteText, isCompleted } = buildHealthEntryMeta(entry, today, accMap, paidSubSet);
-                const onPrimaryAction =
-                  entry.kind === 'plan'
-                    ? !entry.data.done
-                      ? () => void handleExecutePlan(entry.id)
-                      : () => void handleUndoPlan(entry.id)
-                    : entry.kind === 'sub'
-                      ? paidSubSet.has(entry.id)
-                        ? () => handleUndoSub(entry.id)
-                        : () => void handleRecordSub(entry.id)
-                      : () => void handleToggleLoan(entry.id);
+            {visibleEntries.length === 0 ? (
+              <div className="glass-card rounded-[20px] py-12 px-4 text-center space-y-2">
+                <div className="text-sm font-semibold text-main">暂无相关财务事项</div>
+                <p className="text-xs text-dim">点击上方「+ 计划 / + 订阅 / + 借款」即可新增记录。</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {visibleEntries.map((entry) => {
+                  const { subtitleText, noteText, isCompleted } = buildHealthEntryMeta(entry, today, accMap);
+                  const onPrimaryAction =
+                    entry.kind === 'plan'
+                      ? !entry.data.done
+                        ? () => void executePlanAction(entry.id, actionDeps)
+                        : () => void undoPlanAction(entry.id, actionDeps)
+                      : entry.kind === 'sub'
+                        ? entry.data.paidCycleDate === entry.data.nextDate
+                          ? () => void undoSubAction(entry.id, actionDeps)
+                          : () => void recordSubAction(entry.id, actionDeps)
+                        : () => void toggleLoanAction(entry.id, actionDeps);
 
-                return (
-                  <TearableHealthTicket
-                    key={`${entry.kind}_${entry.id}`}
-                    entry={entry}
-                    displayCurrency={displayCurrency}
-                    displayAmountCents={convertToDisplay(entry.data.amountCents, entry.data.currency)}
-                    isCompleted={isCompleted}
-                    subtitleText={subtitleText}
-                    noteText={noteText}
-                    onPrimaryAction={onPrimaryAction}
-                    onSoftDelete={() => void handleSoftDelete(entry)}
-                    onOpenDetail={() => openTicketDetail({ kind: entry.kind, id: entry.id })}
-                    privacyMask={privacyMask}
-                  />
-                );
-              })}
-            </div>
-          )}
+                  return (
+                    <TearableHealthTicket
+                      key={`${entry.kind}_${entry.id}`}
+                      entry={entry}
+                      displayCurrency={displayCurrency}
+                      displayAmountCents={convertToDisplay(entry.data.amountCents, entry.data.currency)}
+                      isCompleted={isCompleted}
+                      subtitleText={subtitleText}
+                      noteText={noteText}
+                      onPrimaryAction={onPrimaryAction}
+                      onSoftDelete={() => void softDeleteHealthEntry(entry, actionDeps)}
+                      onOpenDetail={() => openTicketDetail({ kind: entry.kind, id: entry.id })}
+                      privacyMask={privacyMask}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

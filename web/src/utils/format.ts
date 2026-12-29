@@ -124,11 +124,13 @@ function openPrefsDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveLocalWallpaper(value: { kind: 'preset' | 'image'; data: string } | null): Promise<void> {
+export async function saveLocalWallpaper(value: { kind: 'preset' | 'image'; data: string } | null): Promise<boolean> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openPrefsDb();
+    db = await openPrefsDb();
+    const opened = db;
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const tx = opened.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       if (value === null) {
         store.delete('wallpaper');
@@ -137,22 +139,30 @@ export async function saveLocalWallpaper(value: { kind: 'preset' | 'image'; data
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB 写入中止'));
     });
+    return true;
   } catch {
-    // ignore storage quota or private-mode errors
+    return false;
+  } finally {
+    db?.close();
   }
 }
 
 export async function loadLocalWallpaper(): Promise<{ kind: 'preset' | 'image'; data: string } | null> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openPrefsDb();
+    db = await openPrefsDb();
+    const opened = db;
     return await new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
+      const tx = opened.transaction(IDB_STORE, 'readonly');
       const req = tx.objectStore(IDB_STORE).get('wallpaper');
       req.onsuccess = () => resolve((req.result as { kind: 'preset' | 'image'; data: string }) || null);
       req.onerror = () => resolve(null);
     });
   } catch {
     return null;
+  } finally {
+    db?.close();
   }
 }

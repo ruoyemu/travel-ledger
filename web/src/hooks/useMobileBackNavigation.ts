@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useApp, type ViewName } from '../context/AppContext';
+import { useUpdater } from '../context/UpdateContext';
 import { isCapacitorNative } from '../utils/format';
 
 declare global {
@@ -43,11 +44,13 @@ export function useMobileBackNavigation() {
     ticketDetail,
     closeTicketDetail,
   } = useApp();
+  const { modalOpen: updateModalOpen } = useUpdater();
 
   const prevViewRef = useRef<ViewName>(currentView);
   const historyStackRef = useRef<ViewName[]>([]);
   const poppingRef = useRef(false);
   const hasTrapEntryRef = useRef(false);
+  const ignoringProgrammaticBackRef = useRef(false);
 
   // Track transitions into secondary views; clear stack whenever returning to any primary tab
   useEffect(() => {
@@ -69,6 +72,7 @@ export function useMobileBackNavigation() {
   }, [currentView]);
 
   const hasOpenModal =
+    updateModalOpen ||
     csvModal.open ||
     entryModal.open ||
     planModal.open ||
@@ -77,6 +81,9 @@ export function useMobileBackNavigation() {
     addAccountOpen ||
     calibrateAccountTarget !== null ||
     ticketDetail !== null;
+
+  const hasOpenModalRef = useRef(hasOpenModal);
+  hasOpenModalRef.current = hasOpenModal;
 
   const handleBackRef = useRef<() => boolean>(() => false);
 
@@ -159,17 +166,32 @@ export function useMobileBackNavigation() {
       } catch {
         // ignore
       }
+    } else if (isAtRoot && hasTrapEntryRef.current) {
+      hasTrapEntryRef.current = false;
+      try {
+        if (window.history.state?.travelLedgerGuard) {
+          ignoringProgrammaticBackRef.current = true;
+          window.history.back();
+        }
+      } catch {
+        ignoringProgrammaticBackRef.current = false;
+      }
     }
   }, [isAtRoot]);
 
   useEffect(() => {
     if (isCapacitorNative()) return;
     const onPopState = () => {
+      if (ignoringProgrammaticBackRef.current) {
+        ignoringProgrammaticBackRef.current = false;
+        hasTrapEntryRef.current = false;
+        return;
+      }
       hasTrapEntryRef.current = false;
       const handled = handleBackRef.current();
       if (handled) {
         window.setTimeout(() => {
-          const stillAway = !PRIMARY_VIEWS.has(prevViewRef.current);
+          const stillAway = !PRIMARY_VIEWS.has(prevViewRef.current) || hasOpenModalRef.current;
           if (stillAway && !hasTrapEntryRef.current) {
             try {
               window.history.pushState({ travelLedgerGuard: true }, '');

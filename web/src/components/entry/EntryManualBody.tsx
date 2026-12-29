@@ -52,7 +52,7 @@ export function EntryManualBody({
   onSubmit: (keepOpen: boolean) => void;
 }) {
   return (
-    <div className="p-5 sm:p-6 space-y-5">
+    <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 space-y-5">
       {mType !== 'transfer' && (
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">

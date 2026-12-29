@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
+import { CURRENCY_SYMBOLS } from '../../../shared/types';
 import { BillTicketStub } from '../components/BillTicketStub';
 import { TicketDeckCard } from '../components/TicketDeckCard';
 import { useApp } from '../context/AppContext';
-import { fmtCents, getWeekRange, subscriptionMonthlyCents } from '../utils/format';
+import { convertCents, fmtCents, getWeekRange, subscriptionMonthlyCents } from '../utils/format';
 import { DashboardKpiCard } from './dashboard/DashboardKpiCard';
 import { DashboardOverviewGrid } from './dashboard/DashboardOverviewGrid';
 
@@ -39,6 +40,7 @@ export function DashboardView() {
     healthAlerts,
     settings,
     setSettings,
+    fxRates,
     displayCurrency,
     convertToDisplay,
     convertCnyToDisplay,
@@ -105,10 +107,12 @@ export function DashboardView() {
 
   const prevComparison = useMemo(() => {
     const prevM = new Date(curYear, curMonth - 2, 1);
+    const daysInPrevMonth = new Date(curYear, curMonth - 1, 0).getDate();
+    const prevDayEnd = Math.min(daysDivisor, daysInPrevMonth);
     const prevPrefix = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, '0')}-`;
-    const label = `${prevM.getMonth() + 1}月1日–${prevM.getMonth() + 1}月${daysDivisor}日`;
+    const label = `${prevM.getMonth() + 1}月1日–${prevM.getMonth() + 1}月${prevDayEnd}日`;
     const prevSum = transactions
-      .filter((t) => t.type === kpiFlow && t.date.startsWith(prevPrefix) && Number(t.date.slice(8, 10)) <= daysDivisor)
+      .filter((t) => t.type === kpiFlow && t.date.startsWith(prevPrefix) && Number(t.date.slice(8, 10)) <= prevDayEnd)
       .reduce((s, t) => s + t.baseAmountCents, 0);
 
     const delta = focusTotalCents - prevSum;
@@ -154,25 +158,30 @@ export function DashboardView() {
   const dailyAllowanceCents = Math.max(0, Math.round(budgetLeft / remainingDaysInMonth));
 
   const recentTxs = useMemo(
-    () => [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8),
+    () =>
+      [...transactions]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 8),
     [transactions]
   );
 
   async function handleSaveBudget() {
     const val = Number.parseFloat(budgetInput);
-    if (!Number.isFinite(val) || val < 100) {
-      showToast('请输入不小于 100 的月度预算', 'error');
+    const inputCents = Math.round(val * 100);
+    const nextCnyCents = convertCents(inputCents, displayCurrency, 'CNY', fxRates.rates);
+    if (!Number.isFinite(val) || val <= 0 || nextCnyCents < 10000) {
+      showToast('请输入折合不小于 ¥100 的月度预算', 'error');
       return;
     }
     if (isDemoMode) {
-      setSettings((prev) => (prev ? { ...prev, monthlyBudgetCents: Math.round(val * 100) } : prev));
+      setSettings((prev) => (prev ? { ...prev, monthlyBudgetCents: nextCnyCents } : prev));
       setBudgetExpanded(false);
       showToast('月度总预算已更新', 'success');
       return;
     }
     try {
       const { api } = await import('../api/client');
-      await api.updateSettings({ monthlyBudgetCents: Math.round(val * 100) });
+      await api.updateSettings({ monthlyBudgetCents: nextCnyCents });
       setBudgetExpanded(false);
       await refreshAll();
       showToast('月度总预算已更新', 'success');
@@ -207,9 +216,13 @@ export function DashboardView() {
         budgetInput={budgetInput}
         setBudgetInput={setBudgetInput}
         onSaveBudget={() => void handleSaveBudget()}
+        displayCurrency={displayCurrency}
+        currencySymbol={CURRENCY_SYMBOLS[displayCurrency]}
         fmtDisp={fmtDisp}
         onToggleBudget={() => {
-          setBudgetInput(String(monthlyBudgetCents / 100));
+          const dispCents = convertCnyToDisplay(monthlyBudgetCents);
+          const zeroDec = displayCurrency === 'JPY' || displayCurrency === 'KRW';
+          setBudgetInput(zeroDec ? String(Math.round(dispCents / 100)) : (dispCents / 100).toFixed(2).replace(/\.00$/, ''));
           setBudgetExpanded((v) => !v);
         }}
       />

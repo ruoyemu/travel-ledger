@@ -141,9 +141,13 @@ export function DashboardOverviewGrid({
           <div className="min-w-0">
             <div className="text-[11px] text-dim leading-none">借贷往来</div>
             <div className="text-xs sm:text-sm font-bold text-main mt-1 tabular-nums truncate">
-              {openLoansCount} 笔未结 · {fmtCents(pendingLendCents, displayCurrency, { masked: privacyMask })}
+              {openLoansCount === 0 ? '全部已结清' : `${openLoansCount} 笔未结`}
             </div>
-            <div className="text-[11px] text-dim mt-0.5 truncate">查看借款人明细</div>
+            <div className="text-[11px] text-dim mt-0.5 tabular-nums truncate">
+              {openLoansCount === 0
+                ? '查看借款人明细'
+                : `待收 ${fmtCents(pendingLendCents, displayCurrency, { masked: privacyMask })}`}
+            </div>
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-dim shrink-0" />

@@ -301,7 +301,7 @@ async function fetchManifestFromGithubDirect(): Promise<UpdateManifest> {
     version: normalizeVersion(embedded?.version || version),
     tag,
     versionCode: Number(embedded?.versionCode) || versionToCode(version),
-    minNativeVersionCode: Number(embedded?.minNativeVersionCode) || 20400,
+    minNativeVersionCode: Number(embedded?.minNativeVersionCode) || 20500,
     force: parsedNotes.force,
     notes: parsedNotes.notes,
     publishedAt: rel.published_at || embedded?.publishedAt || '',
@@ -383,9 +383,12 @@ export function resolveUpdatePlan(
 
   const nativeCode = nativeInfo?.nativeVersionCode || versionToCode(currentVersion);
   const failedList = nativeInfo?.failedVersions || [];
+  const missingVerifiedChecksum =
+    manifest.source === 'github-direct' && Boolean(manifest.webBundle) && !manifest.webBundle?.sha256;
   const needsNativeUpgrade =
     nativeCode < manifest.minNativeVersionCode ||
     !manifest.webBundle ||
+    missingVerifiedChecksum ||
     failedList.includes(manifest.version);
 
   if (needsNativeUpgrade) {
@@ -398,9 +401,11 @@ export function resolveUpdatePlan(
       reason:
         nativeCode < manifest.minNativeVersionCode
           ? '包含底层原生升级，需覆盖安装新版安装包'
-          : failedList.includes(manifest.version)
-            ? '检测到上次轻量更新异常，已自动切换为完整安装包升级'
-            : undefined,
+          : missingVerifiedChecksum
+            ? '未能获取校验签名，已自动切换为完整安装包升级'
+            : failedList.includes(manifest.version)
+              ? '检测到上次轻量更新异常，已自动切换为完整安装包升级'
+              : undefined,
     };
   }
 

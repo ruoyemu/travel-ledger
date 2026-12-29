@@ -170,6 +170,16 @@ export function TxPeriodSummaryCard({
           <button
             type="button"
             onClick={handleExportCsv}
+            title="导出当前视图 CSV"
+            aria-label="导出当前视图 CSV"
+            className="sm:hidden w-8 h-8 rounded-[10px] btn-secondary inline-flex items-center justify-center text-sub shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
             className="hidden sm:inline-flex btn-secondary px-3 py-1.5 rounded-[10px] text-xs font-medium items-center gap-1.5 shrink-0"
           >
             <Download className="w-3.5 h-3.5" /> 导出视图
@@ -216,7 +226,7 @@ export function TxPeriodSummaryCard({
                     <span
                       className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-semibold tabular-nums flex items-center justify-center ${
                         isSelected
-                          ? 'bg-accent text-white'
+                          ? 'bg-accent text-[var(--on-accent)]'
                           : isToday
                             ? 'ring-1 ring-[var(--accent)] text-accent'
                             : 'text-main'
@@ -230,9 +240,14 @@ export function TxPeriodSummaryCard({
                           +{fmtCompactCell(convertCnyToDisplay(stat.inc), privacyMask)}
                         </span>
                       )}
-                      {stat && stat.exp > 0 && (
-                        <span className="text-[9px] sm:text-[10px] font-medium tabular-nums text-expense truncate max-w-full">
-                          -{fmtCompactCell(convertCnyToDisplay(stat.exp), privacyMask)}
+                      {stat && stat.exp !== 0 && (
+                        <span
+                          className={`text-[9px] sm:text-[10px] font-medium tabular-nums truncate max-w-full ${
+                            stat.exp < 0 ? 'text-income' : 'text-expense'
+                          }`}
+                        >
+                          {stat.exp < 0 ? '+' : '-'}
+                          {fmtCompactCell(convertCnyToDisplay(Math.abs(stat.exp)), privacyMask)}
                         </span>
                       )}
                       {stat && stat.inc === 0 && stat.exp === 0 && stat.trf > 0 && (
@@ -281,7 +296,7 @@ export function TxPeriodSummaryCard({
                     <span
                       className={`w-6 h-6 rounded-full text-xs font-semibold tabular-nums flex items-center justify-center ${
                         isSelected
-                          ? 'bg-accent text-white'
+                          ? 'bg-accent text-[var(--on-accent)]'
                           : isToday
                             ? 'ring-1 ring-[var(--accent)] text-accent'
                             : 'text-main'
@@ -295,10 +310,18 @@ export function TxPeriodSummaryCard({
                           +{fmtCompactCell(convertCnyToDisplay(stat.inc), privacyMask)}
                         </span>
                       )}
-                      {stat && stat.exp > 0 && (
-                        <span className="text-[9px] sm:text-[10px] font-medium tabular-nums text-expense truncate max-w-full">
-                          -{fmtCompactCell(convertCnyToDisplay(stat.exp), privacyMask)}
+                      {stat && stat.exp !== 0 && (
+                        <span
+                          className={`text-[9px] sm:text-[10px] font-medium tabular-nums truncate max-w-full ${
+                            stat.exp < 0 ? 'text-income' : 'text-expense'
+                          }`}
+                        >
+                          {stat.exp < 0 ? '+' : '-'}
+                          {fmtCompactCell(convertCnyToDisplay(Math.abs(stat.exp)), privacyMask)}
                         </span>
+                      )}
+                      {stat && stat.inc === 0 && stat.exp === 0 && stat.trf > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#6366f1]" />
                       )}
                     </div>
                   </button>
@@ -334,10 +357,18 @@ export function TxPeriodSummaryCard({
                         +{fmtCompactCell(convertCnyToDisplay(stat.inc), privacyMask)}
                       </div>
                     )}
-                    {stat && stat.exp > 0 && (
-                      <div className="text-[10px] font-medium tabular-nums text-expense truncate">
-                        -{fmtCompactCell(convertCnyToDisplay(stat.exp), privacyMask)}
+                    {stat && stat.exp !== 0 && (
+                      <div
+                        className={`text-[10px] font-medium tabular-nums truncate ${
+                          stat.exp < 0 ? 'text-income' : 'text-expense'
+                        }`}
+                      >
+                        {stat.exp < 0 ? '+' : '-'}
+                        {fmtCompactCell(convertCnyToDisplay(Math.abs(stat.exp)), privacyMask)}
                       </div>
+                    )}
+                    {stat && stat.inc === 0 && stat.exp === 0 && stat.count > 0 && (
+                      <div className="text-[10px] font-medium text-[#6366f1]">转账</div>
                     )}
                     {!stat && <div className="text-[10px] text-dim/60">无记录</div>}
                   </div>
@@ -400,7 +431,7 @@ export function TxPeriodSummaryCard({
               key={cell.key}
               type="button"
               onClick={() => onChangeTypeFilter(active ? 'all' : cell.key)}
-              className={`relative text-left px-4 py-3 sm:px-5 sm:py-3.5 lg:px-4 ${cell.borderCls} border-hairline transition cursor-pointer ${
+              className={`relative min-w-0 text-left px-3.5 py-3 sm:px-5 sm:py-3.5 lg:px-4 ${cell.borderCls} border-hairline transition cursor-pointer ${
                 active ? cell.activeBg : 'hover:bg-[var(--hover-bg)]'
               }`}
             >
@@ -408,12 +439,18 @@ export function TxPeriodSummaryCard({
               <div className="text-xs font-medium text-sub flex items-center justify-between gap-1">
                 <span>{cell.label}</span>
                 {active && (
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${cell.barBg} text-white`}>
+                  <span
+                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${cell.barBg} ${
+                      cell.key === 'income' ? 'text-[var(--on-income)]' : 'text-white'
+                    }`}
+                  >
                     已筛
                   </span>
                 )}
               </div>
-              <div className={`text-lg sm:text-xl lg:text-[18px] xl:text-[21px] font-bold tabular-nums tracking-tight ${cell.textCls} mt-1 whitespace-nowrap`}>
+              <div
+                className={`text-base sm:text-xl lg:text-[16px] xl:text-[20px] font-bold tabular-nums tracking-tight ${cell.textCls} mt-1 truncate`}
+              >
                 {fmtCents(convertCnyToDisplay(cell.sum), displayCurrency, { masked: privacyMask })}
               </div>
             </button>
@@ -423,10 +460,10 @@ export function TxPeriodSummaryCard({
         <button
           type="button"
           onClick={() => onChangeTypeFilter('all')}
-          className="text-left px-4 py-3 sm:px-5 sm:py-3.5 lg:px-4 bg-accent text-white transition hover:opacity-95 cursor-pointer"
+          className="min-w-0 text-left px-3.5 py-3 sm:px-5 sm:py-3.5 lg:px-4 bg-accent text-[var(--on-accent)] transition hover:opacity-95 cursor-pointer"
         >
-          <div className="text-xs font-medium text-white/85">结余</div>
-          <div className="text-lg sm:text-xl lg:text-[18px] xl:text-[21px] font-bold tabular-nums tracking-tight text-white mt-1 whitespace-nowrap">
+          <div className="text-xs font-medium opacity-85">结余</div>
+          <div className="text-base sm:text-xl lg:text-[16px] xl:text-[20px] font-bold tabular-nums tracking-tight mt-1 truncate">
             {fmtCents(convertCnyToDisplay(scopeStats.net), displayCurrency, { masked: privacyMask })}
           </div>
         </button>

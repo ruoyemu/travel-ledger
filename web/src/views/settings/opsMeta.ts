@@ -76,11 +76,16 @@ export function loadOpsMeta(): OpsMeta {
   } catch {
     // ignore storage parse failure
   }
-  const nowIso = new Date().toISOString();
+  let hasSnapshot = false;
+  try {
+    hasSnapshot = Boolean(localStorage.getItem(SNAPSHOT_STORAGE_KEY));
+  } catch {
+    hasSnapshot = false;
+  }
   return {
-    localSnapshotOk: true,
-    localSnapshotAttemptAt: nowIso,
-    localSnapshotSuccessAt: nowIso,
+    localSnapshotOk: hasSnapshot,
+    localSnapshotAttemptAt: null,
+    localSnapshotSuccessAt: null,
     gdriveConfigured: false,
     gdriveLabel: '',
     gdriveAttemptAt: null,

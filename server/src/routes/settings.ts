@@ -67,7 +67,7 @@ settingsRoutes.patch('/', async (c) => {
   const schema = z.object({
     theme: z.enum(['mist', 'obsidian', 'latte', 'aurora', 'sakura']).optional(),
     glassBlur: z.number().int().min(0).max(32).optional(),
-    cardOpacity: z.number().int().min(35).max(96).optional(),
+    cardOpacity: z.number().int().min(35).max(100).optional(),
     monthlyBudgetCents: z.number().int().min(10000).optional(),
     aiBaseUrl: z.string().url().max(300).optional(),
     aiModel: z.string().min(1).max(120).optional(),

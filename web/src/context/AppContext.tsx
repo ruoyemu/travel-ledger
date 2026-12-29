@@ -15,7 +15,6 @@ import {
   type CategoryItem,
   type CurrencyCode,
   type FxRateMap,
-  type HealthAlert,
   type LoanItem,
   type McpPendingAction,
   type PlannedExpenseItem,
@@ -25,12 +24,15 @@ import {
   type UserSettings,
 } from '../../../shared/types';
 import { createCleanBundle, createDemoBundle, hasDemoSampleData } from '../data/demoData';
-import { convertCents, loadLocalWallpaper, saveLocalWallpaper } from '../utils/format';
+import { convertCents, loadLocalWallpaper, saveLocalWallpaper, todayIso } from '../utils/format';
 import { applyWallpaperToDom, type LocalWallpaper } from '../utils/wallpaper';
-import { parseLedgerSnapshotText } from '../utils/ledgerBackup';
+import { readAndParseLedgerBackupFile } from '../utils/ledgerBackup';
+import { clampDayInMonth, computeLocalHealthAlerts } from '../utils/ledgerMath';
 import {
+  applyThemeCssVars,
   LOCAL_STORAGE_KEY,
   loadInitialBundle,
+  savePersistedLedgerState,
   type AppContextValue,
   type HealthCategory,
   type PeriodMode,
@@ -62,7 +64,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [trashedSubscriptions, setTrashedSubscriptions] = useState<SubscriptionItem[]>(init.trashedSubscriptions);
   const [loans, setLoans] = useState<LoanItem[]>(init.loans);
   const [trashedLoans, setTrashedLoans] = useState<LoanItem[]>(init.trashedLoans);
-  const [healthAlerts, setHealthAlerts] = useState<HealthAlert[]>(init.healthAlerts);
   const [settings, setSettings] = useState<UserSettings | null>(init.settings);
   const [fxRates, setFxRates] = useState<FxRateMap>(() =>
     init.fxRates
@@ -81,6 +82,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [currentView, setCurrentView] = useState<ViewName>('dashboard');
   const [healthCategory, setHealthCategory] = useState<HealthCategory>('plan');
+  const [healthNavNonce, setHealthNavNonce] = useState(0);
+  const pendingHealthCategoryRef = useRef<HealthCategory | null>(null);
   const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -129,6 +132,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const hasDemoData = useMemo(
     () => hasDemoSampleData({ transactions, plannedExpenses, subscriptions, loans }),
     [transactions, plannedExpenses, subscriptions, loans]
+  );
+  const healthAlerts = useMemo(
+    () => computeLocalHealthAlerts(transactions, subscriptions, todayIso()),
+    [transactions, subscriptions]
   );
 
   const showToast = useCallback((message: string, type: ToastItem['type'] = 'success') => {
@@ -179,11 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const didHydrateRef = useRef(false);
 
   useEffect(() => {
-    if (init.settings) {
-      document.documentElement.setAttribute('data-theme', init.settings.theme);
-      document.documentElement.style.setProperty('--glass-blur', `${init.settings.glassBlur}px`);
-      document.documentElement.style.setProperty('--card-alpha', (init.settings.cardOpacity / 100).toFixed(2));
-    }
+    if (init.settings) applyThemeCssVars(init.settings);
     let mounted = true;
     const raf = window.requestAnimationFrame(() => {
       void loadLocalWallpaper().then((wp) => {
@@ -204,26 +207,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       didHydrateRef.current = true;
       return;
     }
-    try {
-      const payload: PersistedState = {
-        accounts,
-        categories,
-        transactions,
-        trashedTransactions,
-        plannedExpenses,
-        trashedPlans,
-        subscriptions,
-        trashedSubscriptions,
-        loans,
-        trashedLoans,
-        healthAlerts,
-        settings,
-        fxRates,
-      };
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // ignore storage quota errors
-    }
+    savePersistedLedgerState({
+      accounts,
+      categories,
+      transactions,
+      trashedTransactions,
+      plannedExpenses,
+      trashedPlans,
+      subscriptions,
+      trashedSubscriptions,
+      loans,
+      trashedLoans,
+      healthAlerts,
+      settings,
+      fxRates,
+    });
   }, [
     accounts,
     categories,
@@ -260,8 +258,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         document.documentElement.style.setProperty('--card-alpha', '0.82');
         setSettings((prev) => (prev ? { ...prev, cardOpacity: 82 } : prev));
       }
-      await saveLocalWallpaper(wp);
-      showToast('已应用渐变背景壁纸', 'success');
+      const saved = await saveLocalWallpaper(wp);
+      if (saved) showToast('已应用渐变背景壁纸', 'success');
+      else showToast('渐变壁纸已生效，但本地持久存储受限，刷新后可能无法保留', 'warning');
     },
     [settings?.cardOpacity, showToast]
   );
@@ -275,8 +274,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         document.documentElement.style.setProperty('--card-alpha', '0.82');
         setSettings((prev) => (prev ? { ...prev, cardOpacity: 82 } : prev));
       }
-      await saveLocalWallpaper(wp);
-      showToast('已应用自定义背景壁纸', 'success');
+      const saved = await saveLocalWallpaper(wp);
+      if (saved) showToast('已应用自定义背景壁纸', 'success');
+      else showToast('壁纸已生效，但本地存储空间受限，刷新后可能无法保留', 'warning');
     },
     [settings?.cardOpacity, showToast]
   );
@@ -312,12 +312,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTrashedSubscriptions([]);
     setLoans(fresh.loans);
     setTrashedLoans([]);
-    setHealthAlerts(fresh.healthAlerts);
     setSettings(fresh.settings);
     setFxRates(fresh.fxRates);
-    document.documentElement.setAttribute('data-theme', fresh.settings.theme);
-    document.documentElement.style.setProperty('--glass-blur', `${fresh.settings.glassBlur}px`);
-    document.documentElement.style.setProperty('--card-alpha', (fresh.settings.cardOpacity / 100).toFixed(2));
+    setActiveWallpaper(null);
+    applyWallpaperToDom(null);
+    void saveLocalWallpaper(null);
+    applyThemeCssVars(fresh.settings);
     showToast('已恢复为示例体验账簿', 'info');
   }, [showToast]);
 
@@ -333,7 +333,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTrashedSubscriptions([]);
     setLoans([]);
     setTrashedLoans([]);
-    setHealthAlerts([]);
     setSettings(clean.settings);
     setFxRates(clean.fxRates);
     showToast('已清空示例数据，你的专属空白账簿已就绪！', 'success');
@@ -341,17 +340,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const restoreLedgerFromJsonFile = useCallback(
     async (file: File): Promise<boolean> => {
-      if (!window.confirm('导入 JSON 快照将会替换您当前的全部账单、账户和行程数据，确定继续吗？')) {
-        return false;
-      }
       try {
-        const parsed = parseLedgerSnapshotText(await file.text());
+        const parsed = await readAndParseLedgerBackupFile(file, () =>
+          window.prompt('检测到加密备份包，请输入备份口令以解密：')
+        );
+        if (!parsed) return false;
+        if (!window.confirm('导入快照将会替换您当前的全部账单、账户和行程数据，确定继续吗？')) {
+          return false;
+        }
         setAccounts(parsed.accounts);
         if (parsed.categories) setCategories(parsed.categories);
         setTransactions(parsed.transactions);
-        if (parsed.plannedExpenses) setPlannedExpenses(parsed.plannedExpenses);
-        if (parsed.subscriptions) setSubscriptions(parsed.subscriptions);
-        if (parsed.loans) setLoans(parsed.loans);
+        setPlannedExpenses(parsed.plannedExpenses ?? []);
+        setSubscriptions(parsed.subscriptions ?? []);
+        setLoans(parsed.loans ?? []);
+        setTrashedTransactions([]);
+        setTrashedPlans([]);
+        setTrashedSubscriptions([]);
+        setTrashedLoans([]);
+        if (parsed.fxRates) {
+          setFxRates({
+            ...parsed.fxRates,
+            rates: { ...DEFAULT_RATES_TO_CNY, ...parsed.fxRates.rates },
+          });
+        }
         showToast(`已成功恢复 ${parsed.accounts.length} 个账户、${parsed.transactions.length} 笔账单`, 'success');
         return true;
       } catch (err) {
@@ -377,7 +389,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (periodMode === 'year') {
         setYear((y) => y + delta);
       } else if (periodMode === 'week') {
-        const curDay = selectedDay || new Date().getDate();
+        const curDay = clampDayInMonth(year, month, selectedDay || new Date().getDate());
         const d = new Date(year, month - 1, curDay + delta * 7);
         setYear(d.getFullYear());
         setMonth(d.getMonth() + 1);
@@ -392,8 +404,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const openHealthCategory = useCallback((cat: HealthCategory) => {
+    pendingHealthCategoryRef.current = cat;
     setHealthCategory(cat);
+    setHealthNavNonce((n) => n + 1);
     setCurrentView('health');
+  }, []);
+
+  const consumePendingHealthCategory = useCallback(() => {
+    const pending = pendingHealthCategoryRef.current;
+    pendingHealthCategoryRef.current = null;
+    return pending;
   }, []);
 
   const togglePrivacy = useCallback(() => {
@@ -449,6 +469,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCurrentView,
         healthCategory,
         setHealthCategory,
+        healthNavNonce,
+        consumePendingHealthCategory,
         openHealthCategory,
         periodMode,
         setPeriodMode,

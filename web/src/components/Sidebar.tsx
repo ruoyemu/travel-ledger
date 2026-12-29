@@ -342,7 +342,7 @@ export function SidebarAndNav({
               {!collapsed && <span>整备</span>}
             </span>
             {!collapsed && mcpPendingActions.length > 0 ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent text-white font-semibold tabular-nums">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent text-[var(--on-accent)] font-semibold tabular-nums">
                 {mcpPendingActions.length}
               </span>
             ) : !collapsed && hasUpdate ? (

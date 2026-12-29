@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import { Download, HardDrive, Lock, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { todayIso } from '../../utils/format';
 import {
   buildLedgerSnapshot,
   downloadClientBlob,
@@ -56,7 +57,14 @@ export function BackupExportCard({
   useEffect(() => {
     try {
       if (!localStorage.getItem(SNAPSHOT_STORAGE_KEY)) {
+        const nowIso = new Date().toISOString();
         localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(buildSnapshotObject()));
+        setOps((prev) => ({
+          ...prev,
+          localSnapshotOk: true,
+          localSnapshotAttemptAt: prev.localSnapshotAttemptAt || nowIso,
+          localSnapshotSuccessAt: prev.localSnapshotSuccessAt || nowIso,
+        }));
       }
     } catch {
       // ignore quota errors
@@ -124,7 +132,7 @@ export function BackupExportCard({
     const nowIso = new Date().toISOString();
     try {
       const encrypted = await encryptSnapshotPayload(JSON.stringify(buildSnapshotObject()), gdrivePassphrase.trim());
-      const stamp = nowIso.slice(0, 10).replace(/-/g, '');
+      const stamp = todayIso().replace(/-/g, '');
       downloadClientBlob(JSON.stringify(encrypted, null, 2), `travel-ledger-gdrive-${stamp}.enc.json`, 'application/json;charset=utf-8');
       setOps((prev) => ({
         ...prev,
@@ -273,15 +281,15 @@ export function BackupExportCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 pt-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={handleBackupNow}
             disabled={backingUp}
-            className="btn-accent rounded-[12px] px-4.5 h-10 text-xs sm:text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="btn-accent rounded-[12px] px-3.5 sm:px-4.5 h-10 text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <HardDrive className="w-4 h-4" />
+            <HardDrive className="w-4 h-4 shrink-0" />
             <span>{backingUp ? '备份中...' : '立即备份'}</span>
           </button>
           <button
@@ -290,9 +298,9 @@ export function BackupExportCard({
               exportLedgerJson(buildSnapshotObject());
               showToast('已导出完整 JSON 快照', 'success');
             }}
-            className="btn-secondary rounded-[12px] px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
+            className="btn-secondary rounded-[12px] px-3.5 sm:px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>导出完整 JSON</span>
           </button>
           <button
@@ -301,14 +309,14 @@ export function BackupExportCard({
               exportLedgerCsv(transactions);
               showToast('已导出账单 CSV', 'success');
             }}
-            className="btn-secondary rounded-[12px] px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
+            className="btn-secondary rounded-[12px] px-3.5 sm:px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>导出 CSV</span>
           </button>
-          <label className="btn-secondary rounded-[12px] px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer">
-            <Upload className="w-4 h-4" />
-            <span>{restoring ? '恢复中...' : '恢复 JSON'}</span>
+          <label className="btn-secondary rounded-[12px] px-3.5 sm:px-4 h-10 text-xs sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer">
+            <Upload className="w-4 h-4 shrink-0" />
+            <span className="truncate">{restoring ? '恢复中...' : '恢复 JSON/加密包'}</span>
             <input type="file" accept=".json,application/json" disabled={restoring} onChange={handleJsonRestore} className="hidden" />
           </label>
         </div>

@@ -75,28 +75,33 @@ export function AppearanceSection() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
-        {THEMES.map((t) => {
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+        {THEMES.map((t, idx) => {
           const active = settings?.theme === t.id;
+          const isLastOdd = idx === THEMES.length - 1;
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => applyThemeLocal(t.id, true)}
-              className={`p-3.5 rounded-[14px] border flex items-center justify-between sm:flex-col sm:items-start gap-2.5 transition text-left cursor-pointer ${
+              className={`p-3.5 rounded-[14px] border flex gap-2.5 transition text-left cursor-pointer ${
+                isLastOdd
+                  ? 'col-span-2 sm:col-span-1 flex-row items-center justify-between sm:flex-col sm:items-start'
+                  : 'flex-col items-start'
+              } ${
                 active
                   ? 'border-[var(--accent)] bg-accent-soft'
                   : 'border-hairline bg-subtle hover:border-[var(--accent)]'
               }`}
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {t.swatches.map((hex, i) => (
                   <span key={i} className="w-5 h-5 rounded-full border border-black/10" style={{ background: hex }} />
                 ))}
               </div>
-              <div>
-                <div className="font-semibold text-main">{t.name}</div>
-                <div className="text-[11px] text-dim mt-0.5">{t.sub}</div>
+              <div className="min-w-0">
+                <div className="font-semibold text-main truncate">{t.name}</div>
+                <div className="text-[11px] text-dim mt-0.5 truncate">{t.sub}</div>
               </div>
             </button>
           );

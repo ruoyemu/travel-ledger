@@ -95,7 +95,11 @@ function extractTimeHHmm(createdAt?: string): string | undefined {
 
 export function splitCents(cents: number, currency: CurrencyCode) {
   const symbol = CURRENCY_SYMBOLS[currency] || '¥';
+  const zeroDec = currency === 'JPY' || currency === 'KRW';
   const abs = Math.abs(cents) / 100;
+  if (zeroDec) {
+    return { symbol, intPart: Math.round(abs).toLocaleString('zh-CN'), decPart: '' };
+  }
   const fixed = abs.toFixed(2);
   const [rawInt, rawDec] = fixed.split('.');
   return { symbol, intPart: Number(rawInt).toLocaleString('zh-CN'), decPart: `.${rawDec}` };
@@ -143,6 +147,8 @@ export function buildTxDetailModel(params: {
   catMap: Map<string, CategoryItem>;
   accMap: Map<string, AccountItem>;
   transactions: TransactionItem[];
+  displayCurrency: CurrencyCode;
+  convertToDisplay: (cents: number, fromCurrency: CurrencyCode) => number;
   privacyMask: boolean;
   closeTicketDetail: () => void;
   openEntryModal: (
@@ -153,7 +159,18 @@ export function buildTxDetailModel(params: {
     returnToTicket?: TicketDetailTarget | null
   ) => void;
 }): TicketDetailViewModel | null {
-  const { id, today, catMap, accMap, transactions, privacyMask, closeTicketDetail, openEntryModal } = params;
+  const {
+    id,
+    today,
+    catMap,
+    accMap,
+    transactions,
+    displayCurrency,
+    convertToDisplay,
+    privacyMask,
+    closeTicketDetail,
+    openEntryModal,
+  } = params;
   const tx = transactions.find((t) => t.id === id);
   if (!tx) return null;
 
@@ -172,7 +189,14 @@ export function buildTxDetailModel(params: {
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const totalBaseCents = siblings.reduce((sum, item) => sum + Math.abs(item.baseAmountCents), 0);
+  const totalDisplayCents = siblings.reduce(
+    (sum, item) =>
+      sum +
+      (tx.type === 'transfer'
+        ? Math.abs(convertToDisplay(item.amountCents, item.currency))
+        : convertToDisplay(item.amountCents, item.currency)),
+    0
+  );
 
   return {
     accentColor: tx.type === 'transfer' ? '#6366f1' : cat?.color || '#b85c3b',
@@ -202,9 +226,9 @@ export function buildTxDetailModel(params: {
         value: (
           <span className="tabular-nums">
             {fmtCents(Math.abs(tx.amountCents), tx.currency, { masked: privacyMask })}
-            {tx.currency !== 'CNY' && (
+            {tx.currency !== displayCurrency && (
               <span className="text-xs font-normal text-dim ml-1.5">
-                (≈ {fmtCents(Math.abs(tx.baseAmountCents), 'CNY', { masked: privacyMask })})
+                (≈ {fmtCents(Math.abs(convertToDisplay(tx.amountCents, tx.currency)), displayCurrency, { masked: privacyMask })})
               </span>
             )}
           </span>
@@ -235,7 +259,7 @@ export function buildTxDetailModel(params: {
       { label: '来源', value: SOURCE_LABELS[tx.source] || '手动记账' },
     ],
     relatedHeading: `「${tx.type === 'transfer' ? '账户转账' : cat?.name || '账单'}」的记录`,
-    relatedCountLabel: `${siblings.length} 笔 · ${fmtCents(totalBaseCents, 'CNY', { masked: privacyMask })}`,
+    relatedCountLabel: `${siblings.length} 笔 · ${fmtCents(totalDisplayCents, displayCurrency, { masked: privacyMask })}`,
     relatedItems: siblings.map((item) => ({
       target: { kind: 'tx', id: item.id },
       dateLabel: formatRelativeDay(item.date, today),

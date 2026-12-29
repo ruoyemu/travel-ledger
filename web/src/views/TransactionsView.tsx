@@ -5,7 +5,8 @@ import { api } from '../api/client';
 import { BillTicketStub } from '../components/BillTicketStub';
 import { SegmentedSlider } from '../components/SegmentedSlider';
 import { useApp, type PeriodMode } from '../context/AppContext';
-import { fmtCents, getWeekRange } from '../utils/format';
+import { fmtCents, getWeekRange, todayIso } from '../utils/format';
+import { applyTxBalanceDelta, clampDayInMonth } from '../utils/ledgerMath';
 import { TxFilterToolbar } from './transactions/TxFilterToolbar';
 import { TxPeriodSummaryCard } from './transactions/TxPeriodSummaryCard';
 
@@ -50,7 +51,7 @@ export function TransactionsView() {
   const accMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
 
   const weekRange = useMemo(() => {
-    const anchorDay = selectedDay || new Date().getDate();
+    const anchorDay = clampDayInMonth(year, month, selectedDay || new Date().getDate());
     return getWeekRange(year, month, anchorDay);
   }, [year, month, selectedDay]);
 
@@ -78,7 +79,11 @@ export function TransactionsView() {
 
   const scopedTxs = useMemo(() => {
     if (tab === 'trash') return trashedTransactions;
-    if (tab === 'recent') return transactions.slice(0, 60);
+    if (tab === 'recent') {
+      return [...transactions]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 60);
+    }
     if (selectedCalDate && periodMode !== 'year') {
       return periodTxs.filter((t) => t.date === selectedCalDate);
     }
@@ -144,15 +149,9 @@ export function TransactionsView() {
       const target = transactions.find((t) => t.id === id);
       if (!target) return;
       setTransactions((prev) => prev.filter((t) => t.id !== id));
-      setTrashedTransactions((prev) => [{ ...target, deletedAt: new Date().toISOString().slice(0, 10) }, ...prev]);
-      setAccounts((prev) =>
-        prev.map((a) => {
-          if (target.type === 'expense' && a.id === target.accountId) return { ...a, balanceCents: a.balanceCents + target.amountCents };
-          if (target.type === 'income' && a.id === target.accountId) return { ...a, balanceCents: a.balanceCents - target.amountCents };
-          return a;
-        })
-      );
-      showToast('已移入 30 天回收站', 'info');
+      setTrashedTransactions((prev) => [{ ...target, deletedAt: todayIso() }, ...prev]);
+      setAccounts((prev) => applyTxBalanceDelta(prev, target, -1));
+      showToast('已移入 30 天回收站并回滚账户余额', 'info');
       return;
     }
     try {
@@ -170,7 +169,8 @@ export function TransactionsView() {
       if (!target) return;
       setTrashedTransactions((prev) => prev.filter((t) => t.id !== id));
       setTransactions((prev) => [{ ...target, deletedAt: null }, ...prev]);
-      showToast('已恢复账单', 'success');
+      setAccounts((prev) => applyTxBalanceDelta(prev, target, 1));
+      showToast('已恢复账单并重新计入账户余额', 'success');
       return;
     }
     try {
@@ -184,10 +184,13 @@ export function TransactionsView() {
 
   async function handleRestoreAll() {
     if (isDemoMode) {
-      const count = trashedTransactions.length;
-      setTransactions((prev) => [...trashedTransactions.map((t) => ({ ...t, deletedAt: null })), ...prev]);
+      const toRestore = trashedTransactions;
+      const count = toRestore.length;
+      if (count === 0) return;
+      setTransactions((prev) => [...toRestore.map((t) => ({ ...t, deletedAt: null })), ...prev]);
+      setAccounts((prev) => toRestore.reduce((accList, tx) => applyTxBalanceDelta(accList, tx, 1), prev));
       setTrashedTransactions([]);
-      showToast(`已全部恢复 ${count} 笔账单`, 'success');
+      showToast(`已全部恢复 ${count} 笔账单并更新账户余额`, 'success');
       return;
     }
     const res = await api.restoreAllTrash();

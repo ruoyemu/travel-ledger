@@ -104,6 +104,8 @@ export const api = {
     }>('/api/schedules/all'),
   createPlan: (payload: Record<string, unknown>) =>
     request<{ plan: PlannedExpenseItem }>('/api/schedules/plans', { method: 'POST', body: JSON.stringify(payload) }),
+  updatePlan: (id: string, payload: Record<string, unknown>) =>
+    request<{ plan: PlannedExpenseItem }>(`/api/schedules/plans/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   executePlan: (id: string) =>
     request<{ ok: boolean; transaction: TransactionItem }>(`/api/schedules/plans/${id}/execute`, { method: 'POST' }),
   undoPlan: (id: string) =>
@@ -112,6 +114,11 @@ export const api = {
   createSubscription: (payload: Record<string, unknown>) =>
     request<{ subscription: SubscriptionItem }>('/api/schedules/subscriptions', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSubscription: (id: string, payload: Record<string, unknown>) =>
+    request<{ subscription: SubscriptionItem }>(`/api/schedules/subscriptions/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
   recordSubscription: (id: string) =>
@@ -123,6 +130,8 @@ export const api = {
     request<{ ok: boolean }>(`/api/schedules/subscriptions/${id}`, { method: 'DELETE' }),
   createLoan: (payload: Record<string, unknown>) =>
     request<{ loan: LoanItem }>('/api/schedules/loans', { method: 'POST', body: JSON.stringify(payload) }),
+  updateLoan: (id: string, payload: Record<string, unknown>) =>
+    request<{ loan: LoanItem }>(`/api/schedules/loans/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   toggleSettleLoan: (id: string) =>
     request<{ loan: LoanItem }>(`/api/schedules/loans/${id}/settle`, { method: 'POST' }),
   deleteLoan: (id: string) => request<{ ok: boolean }>(`/api/schedules/loans/${id}`, { method: 'DELETE' }),

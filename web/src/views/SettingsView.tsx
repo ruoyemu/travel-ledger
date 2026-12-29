@@ -38,8 +38,8 @@ export function SettingsView() {
             { value: 'appearance', label: '外观' },
             { value: 'integrations', label: '接入与提醒' },
           ]}
-          className="inline-flex text-xs"
-          buttonClassName="px-3 py-1.5"
+          className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex text-xs"
+          buttonClassName="px-2 sm:px-3 py-1.5 whitespace-nowrap"
         />
       </div>
 

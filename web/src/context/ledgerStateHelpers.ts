@@ -28,6 +28,20 @@ export type TicketDetailTarget =
 
 export const LOCAL_STORAGE_KEY = 'moneybook_local_state_v1';
 
+export function applyThemeCssVars(s: Pick<UserSettings, 'theme' | 'glassBlur' | 'cardOpacity'>): void {
+  document.documentElement.setAttribute('data-theme', s.theme);
+  document.documentElement.style.setProperty('--glass-blur', `${s.glassBlur}px`);
+  document.documentElement.style.setProperty('--card-alpha', (s.cardOpacity / 100).toFixed(2));
+}
+
+export function savePersistedLedgerState(payload: PersistedState): void {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export interface ToastItem {
   id: string;
   message: string;
@@ -144,6 +158,8 @@ export interface AppContextValue {
   setCurrentView: (v: ViewName) => void;
   healthCategory: HealthCategory;
   setHealthCategory: (cat: HealthCategory) => void;
+  healthNavNonce: number;
+  consumePendingHealthCategory: () => HealthCategory | null;
   openHealthCategory: (cat: HealthCategory) => void;
   periodMode: PeriodMode;
   setPeriodMode: (m: PeriodMode) => void;

@@ -2,15 +2,30 @@ import { useState, type ChangeEvent } from 'react';
 import { CheckCheck, FileSpreadsheet, Loader2, Sparkles, UploadCloud, X } from 'lucide-react';
 import type { CsvImportCandidate, TransactionItem } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
-import { fmtCents } from '../utils/format';
+import { useModalBehavior } from '../hooks/useModalBehavior';
+import { decodeCsvFile, parseLocalCsvCandidates } from '../utils/csvLocalParser';
+import { convertCents, fmtCents } from '../utils/format';
+import { applyTxBalanceDelta, createLocalId } from '../utils/ledgerMath';
 
 export function CsvImportModal() {
-  const { csvModal, closeCsvModal, accounts, setAccounts, categories, setTransactions, showToast } = useApp();
+  const {
+    csvModal,
+    closeCsvModal,
+    accounts,
+    setAccounts,
+    categories,
+    transactions,
+    setTransactions,
+    fxRates,
+    showToast,
+  } = useApp();
   const [candidates, setCandidates] = useState<CsvImportCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [metaInfo, setMetaInfo] = useState('');
+
+  useModalBehavior(csvModal.open, closeCsvModal);
 
   if (!csvModal.open) return null;
 
@@ -22,49 +37,12 @@ export function CsvImportModal() {
     if (!file) return;
     setLoading(true);
     try {
-      const text = await file.text();
-      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const parsed: CsvImportCandidate[] = [];
-      let skipped = 0;
-      const defaultAccId = accounts[0]?.id || 'acc_wechat';
-      const defaultExpCat = categories.find((c) => c.type === 'expense')?.id || 'other';
-      const defaultIncCat = categories.find((c) => c.type === 'income')?.id || 'salary';
-
-      lines.forEach((line, idx) => {
-        const cols = line.split(',').map((s) => s.replace(/^"|"$/g, '').trim());
-        const dateMatch = cols.find((c) => /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(c));
-        const amtStr = cols.find((c) => /^[¥￥+-]?\d+(\.\d{1,2})?$/.test(c.replace(/\s/g, '')));
-        if (!dateMatch || !amtStr) {
-          skipped++;
-          return;
-        }
-        const date = dateMatch.slice(0, 10).replace(/\//g, '-');
-        const num = Math.abs(Number.parseFloat(amtStr.replace(/[¥￥+,]/g, '')));
-        if (!Number.isFinite(num) || num <= 0) {
-          skipped++;
-          return;
-        }
-        const isInc = cols.some((c) => c.includes('收入') || c === 'income');
-        const isTrf = cols.some((c) => c.includes('转账') || c === 'transfer');
-        const type: CsvImportCandidate['type'] = isTrf ? 'transfer' : isInc ? 'income' : 'expense';
-        const note = cols.filter((c) => c && c !== dateMatch && c !== amtStr).slice(0, 2).join(' · ') || 'CSV 导入';
-        parsed.push({
-          tempId: `csv_${Date.now()}_${idx}`,
-          date,
-          type,
-          amountCents: Math.round(num * 100),
-          currency: 'CNY',
-          merchant: note.slice(0, 24),
-          note,
-          categoryId: type === 'income' ? defaultIncCat : defaultExpCat,
-          accountId: defaultAccId,
-          toAccountId: null,
-          isDuplicate: false,
-          isInternalTransfer: type === 'transfer',
-          isNeutral: false,
-          needsAiCategory: false,
-          selected: true,
-        });
+      const text = await decodeCsvFile(file);
+      const { candidates: parsed, skipped } = parseLocalCsvCandidates({
+        text,
+        accounts,
+        categories,
+        existingTransactions: transactions,
       });
 
       setCandidates(parsed);
@@ -74,6 +52,7 @@ export function CsvImportModal() {
       showToast(err instanceof Error ? err.message : '解析失败', 'error');
     } finally {
       setLoading(false);
+      e.target.value = '';
     }
   }
 
@@ -93,38 +72,43 @@ export function CsvImportModal() {
     setCommitting(true);
     try {
       const now = new Date().toISOString();
-      const created: TransactionItem[] = picked.map((c, idx) => ({
-        id: `tx_csv_${Date.now()}_${idx}`,
-        type: c.type,
-        accountId: c.accountId || accounts[0]?.id || 'acc_wechat',
-        toAccountId: c.type === 'transfer' ? c.toAccountId || null : null,
-        categoryId: c.type === 'transfer' ? null : c.categoryId,
-        amountCents: c.amountCents,
-        currency: 'CNY',
-        baseAmountCents: c.amountCents,
-        fxRateToBase: 1,
-        toCurrency: null,
-        toAmountCents: null,
-        date: c.date,
-        note: c.note,
-        isRefund: false,
-        flagged: '',
-        source: 'csv_import',
-        deletedAt: null,
-        createdAt: now,
-      }));
+      const accMap = new Map(accounts.map((a) => [a.id, a]));
+      const fallbackAcc = accounts[0];
+      const created: TransactionItem[] = picked.map((c) => {
+        const acc = accMap.get(c.accountId) || fallbackAcc;
+        const currency = acc?.currency || 'CNY';
+        const rate = fxRates.rates[currency] || 1;
+        const toAcc = c.type === 'transfer' && c.toAccountId ? accMap.get(c.toAccountId) : undefined;
+        const toAmountCents =
+          c.type === 'transfer' && toAcc
+            ? acc && acc.currency === toAcc.currency
+              ? c.amountCents
+              : convertCents(c.amountCents, currency, toAcc.currency, fxRates.rates)
+            : null;
+        return {
+          id: createLocalId('tx'),
+          type: c.type,
+          accountId: acc?.id || c.accountId,
+          toAccountId: c.type === 'transfer' && toAcc && toAcc.id !== acc?.id ? toAcc.id : null,
+          categoryId: c.type === 'transfer' ? 'transfer' : c.categoryId,
+          amountCents: c.amountCents,
+          currency,
+          baseAmountCents: Math.round(c.amountCents * rate),
+          fxRateToBase: rate,
+          toCurrency: toAcc?.currency || null,
+          toAmountCents,
+          date: c.date,
+          note: c.note,
+          isRefund: false,
+          flagged: null,
+          source: 'csv_import',
+          deletedAt: null,
+          createdAt: now,
+        };
+      });
       setTransactions((prev) => [...created, ...prev]);
-      setAccounts((prev) =>
-        prev.map((acc) => {
-          let delta = 0;
-          for (const t of created) {
-            if (t.type === 'expense' && t.accountId === acc.id) delta -= t.amountCents;
-            if (t.type === 'income' && t.accountId === acc.id) delta += t.amountCents;
-          }
-          return delta !== 0 ? { ...acc, balanceCents: acc.balanceCents + delta } : acc;
-        })
-      );
-      showToast(`已成功导入 ${created.length} 笔账单`, 'success');
+      setAccounts((prev) => created.reduce((list, tx) => applyTxBalanceDelta(list, tx, 1), prev));
+      showToast(`已成功导入 ${created.length} 笔账单并同步账户余额`, 'success');
       setCandidates([]);
       setMetaInfo('');
       closeCsvModal();
@@ -141,19 +125,25 @@ export function CsvImportModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div onClick={closeCsvModal} className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
-      <div className="relative w-full sm:max-w-4xl max-h-[90vh] glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 sm:p-6 flex flex-col gap-4 view-enter">
+      <div className="relative w-full sm:max-w-4xl max-h-[90dvh] glass-modal rounded-t-[25px] sm:rounded-[25px] p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 flex flex-col gap-4 view-enter">
         <div className="sm:hidden w-[42px] h-[5px] rounded-full bg-[var(--card-border)] mx-auto -mt-1" />
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-[12px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-serif-display text-xl font-semibold text-main">导入 {platformLabel} 账单 CSV</h3>
-              <p className="text-xs text-dim">自动兼容 UTF-8 / GBK 编码、跳过表头说明、标记重复项与内部流转</p>
+            <div className="min-w-0">
+              <h3 className="font-serif-display text-lg sm:text-xl font-semibold text-main truncate">
+                导入 {platformLabel} 账单 CSV
+              </h3>
+              <p className="text-xs text-dim truncate">兼容 UTF-8 / GBK 编码、自动解析引号字段与重复项</p>
             </div>
           </div>
-          <button onClick={closeCsvModal} className="w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center text-sub">
+          <button
+            type="button"
+            onClick={closeCsvModal}
+            className="w-9 h-9 rounded-[11px] btn-secondary flex items-center justify-center text-sub shrink-0 cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -184,7 +174,7 @@ export function CsvImportModal() {
                     type="button"
                     disabled={aiLoading}
                     onClick={() => void handleAiClassifyUnmatched()}
-                    className="px-3 py-1.5 rounded-xl bg-indigo-500/15 text-indigo-500 hover:bg-indigo-500/25 font-medium flex items-center gap-1.5 disabled:opacity-60"
+                    className="px-3 py-1.5 rounded-xl bg-accent-soft text-accent font-medium flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                   >
                     {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                     用 AI 补全 {unmatchedCount} 笔未识别分类
@@ -193,7 +183,7 @@ export function CsvImportModal() {
                 <button
                   type="button"
                   onClick={() => setCandidates([])}
-                  className="px-3 py-1.5 rounded-xl input-surface text-sub hover:text-main"
+                  className="px-3 py-1.5 rounded-xl btn-secondary text-sub hover:text-main cursor-pointer"
                 >
                   重新选文件
                 </button>
@@ -201,96 +191,140 @@ export function CsvImportModal() {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 max-h-[52vh] pr-1">
-              {candidates.map((row, idx) => (
-                <div
-                  key={row.tempId}
-                  className={`p-3 rounded-2xl input-surface text-xs grid grid-cols-12 gap-2 items-center ${
-                    row.isDuplicate ? 'border-amber-500/50 bg-amber-500/5' : ''
-                  }`}
-                >
-                  <div className="col-span-1 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={row.selected}
-                      onChange={(e) => {
-                        const next = [...candidates];
-                        next[idx] = { ...row, selected: e.target.checked };
-                        setCandidates(next);
-                      }}
-                      className="accent-emerald-500"
-                    />
-                  </div>
-                  <div className="col-span-4 min-w-0">
-                    <div className="font-medium text-main truncate">{row.note}</div>
-                    <div className="text-[10px] text-dim flex items-center gap-1.5 mt-0.5 flex-wrap">
-                      <span className="font-mono">{row.date}</span>
-                      {row.isDuplicate && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500">疑似重复</span>}
-                      {row.isInternalTransfer && <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-500">内部流转</span>}
-                      {row.isNeutral && <span className="px-1.5 py-0.5 rounded bg-slate-500/20 text-sub">不计收支</span>}
-                    </div>
-                  </div>
-                  <div className="col-span-3">
-                    <select
-                      value={row.categoryId}
-                      disabled={row.type === 'transfer'}
-                      onChange={(e) => {
-                        const next = [...candidates];
-                        next[idx] = { ...row, categoryId: e.target.value, needsAiCategory: false };
-                        setCandidates(next);
-                      }}
-                      className="input-surface w-full px-2 py-1 rounded-lg text-[11px]"
-                    >
-                      {row.type === 'transfer' ? (
-                        <option value="transfer">内部转账</option>
-                      ) : (
-                        categories
-                          .filter((c) => c.type === (row.type === 'income' ? 'income' : 'expense'))
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))
-                      )}
-                    </select>
-                  </div>
-                  <div className="col-span-2">
-                    <select
-                      value={row.accountId}
-                      onChange={(e) => {
-                        const next = [...candidates];
-                        next[idx] = { ...row, accountId: e.target.value };
-                        setCandidates(next);
-                      }}
-                      className="input-surface w-full px-2 py-1 rounded-lg text-[11px]"
-                    >
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {candidates.map((row, idx) => {
+                const rowAcc = accounts.find((a) => a.id === row.accountId) || accounts[0];
+                return (
                   <div
-                    className={`col-span-2 text-right font-mono font-bold ${
-                      row.type === 'income' ? 'text-emerald-500' : row.type === 'transfer' ? 'text-indigo-500' : 'text-rose-500'
+                    key={row.tempId}
+                    className={`p-3 rounded-2xl input-surface text-xs flex flex-col gap-2 sm:grid sm:grid-cols-12 sm:items-center ${
+                      row.isDuplicate ? 'border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)]' : ''
                     }`}
                   >
-                    {row.type === 'income' ? '+' : row.type === 'expense' ? '-' : ''}
-                    {fmtCents(row.amountCents)}
+                    {/* Top row on mobile: checkbox + title/date + amount */}
+                    <div className="flex items-start justify-between gap-2.5 sm:contents">
+                      <div className="flex items-start gap-2.5 min-w-0 sm:contents">
+                        <div className="pt-0.5 sm:pt-0 sm:col-span-1 flex justify-center shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={row.selected}
+                            onChange={(e) => {
+                              const next = [...candidates];
+                              next[idx] = { ...row, selected: e.target.checked };
+                              setCandidates(next);
+                            }}
+                            className="accent-[var(--accent)]"
+                          />
+                        </div>
+                        <div className="min-w-0 sm:col-span-4">
+                          <div className="font-medium text-main truncate">{row.note}</div>
+                          <div className="text-[10px] text-dim flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <span className="font-mono">{row.date}</span>
+                            {row.isDuplicate && (
+                              <span className="px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--warning)_18%,transparent)] text-[var(--warning)] font-medium">
+                                疑似重复
+                              </span>
+                            )}
+                            {row.isInternalTransfer && (
+                              <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent font-medium">内部流转</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`sm:hidden shrink-0 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                          row.type === 'income' ? 'text-income' : row.type === 'transfer' ? 'text-accent' : 'text-expense'
+                        }`}
+                      >
+                        {row.type === 'income' ? '+' : row.type === 'expense' ? '-' : ''}
+                        {fmtCents(row.amountCents, rowAcc?.currency || 'CNY')}
+                      </div>
+                    </div>
+
+                    {/* Controls row on mobile, inline columns on sm+ */}
+                    <div className="grid grid-cols-2 gap-2 pl-6 sm:pl-0 sm:contents">
+                      <div className="sm:col-span-3">
+                        {row.type === 'transfer' ? (
+                          <select
+                            value={row.toAccountId || ''}
+                            onChange={(e) => {
+                              const next = [...candidates];
+                              next[idx] = { ...row, toAccountId: e.target.value || null };
+                              setCandidates(next);
+                            }}
+                            aria-label="转入账户"
+                            className="input-surface w-full px-2 py-1.5 rounded-lg text-[11px]"
+                          >
+                            <option value="">选择转入账户</option>
+                            {accounts
+                              .filter((a) => a.id !== row.accountId)
+                              .map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  → {a.name}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          <select
+                            value={row.categoryId}
+                            onChange={(e) => {
+                              const next = [...candidates];
+                              next[idx] = { ...row, categoryId: e.target.value, needsAiCategory: false };
+                              setCandidates(next);
+                            }}
+                            className="input-surface w-full px-2 py-1.5 rounded-lg text-[11px]"
+                          >
+                            {categories
+                              .filter((c) => c.type === (row.type === 'income' ? 'income' : 'expense'))
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                          </select>
+                        )}
+                      </div>
+                      <div className="sm:col-span-2">
+                        <select
+                          value={row.accountId}
+                          onChange={(e) => {
+                            const next = [...candidates];
+                            next[idx] = { ...row, accountId: e.target.value };
+                            setCandidates(next);
+                          }}
+                          className="input-surface w-full px-2 py-1.5 rounded-lg text-[11px]"
+                        >
+                          {accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`hidden sm:block sm:col-span-2 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                        row.type === 'income' ? 'text-income' : row.type === 'transfer' ? 'text-accent' : 'text-expense'
+                      }`}
+                    >
+                      {row.type === 'income' ? '+' : row.type === 'expense' ? '-' : ''}
+                      {fmtCents(row.amountCents, rowAcc?.currency || 'CNY')}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            <div className="pt-3 border-t border-slate-400/20 flex items-center justify-between">
+            <div className="pt-3 border-t border-hairline flex items-center justify-between gap-2">
               <div className="text-xs text-sub">
-                已勾选 <strong className="text-main">{selectedCount}</strong> / {candidates.length} 笔
+                已勾选 <strong className="text-main tabular-nums">{selectedCount}</strong> / {candidates.length} 笔
               </div>
               <button
                 type="button"
                 disabled={committing || selectedCount === 0}
                 onClick={() => void handleCommit()}
-                className="px-5 py-2.5 rounded-xl btn-accent text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                className="px-4 sm:px-5 py-2.5 rounded-xl btn-accent text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
               >
                 <CheckCheck className="w-4 h-4" />
                 {committing ? '正在入账...' : `确认导入选中的 ${selectedCount} 笔`}

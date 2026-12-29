@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-ledger-shell-is-2.4.4';
+const CACHE_NAME = 'travel-ledger-shell-is-2.5.0';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -101,6 +101,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(request))
+      .catch(() =>
+        caches
+          .match(request)
+          .then((res) => res || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }))
+      )
   );
 });

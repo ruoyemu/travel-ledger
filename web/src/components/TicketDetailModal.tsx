@@ -1,6 +1,7 @@
-import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, SquarePen } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { todayIso } from '../utils/format';
 import {
   HaloWatermark,
@@ -115,14 +116,7 @@ export function TicketDetailModal() {
     showToast,
   } = useApp();
 
-  useEffect(() => {
-    if (!ticketDetail) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTicketDetail();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [ticketDetail, closeTicketDetail]);
+  useModalBehavior(Boolean(ticketDetail), closeTicketDetail);
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const accMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
@@ -209,7 +203,7 @@ export function TicketDetailModal() {
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 pb-[calc(1.5rem+var(--safe-bottom))] sm:pb-6 pt-1 space-y-4">
           <div className="flex flex-col items-center">
             <div
               className="w-[272px] sm:w-[288px]"
@@ -239,7 +233,7 @@ export function TicketDetailModal() {
                         className="absolute left-1/2 top-2 -translate-x-1/2 w-28 h-28 opacity-85"
                       />
 
-                      <div className="relative z-10 w-[68px] h-[68px] rounded-[21px] bg-white p-[5px] shadow-[0_8px_22px_rgba(0,0,0,0.12)]">
+                      <div className="relative z-10 w-[68px] h-[68px] rounded-[21px] bg-[rgba(var(--card-rgb),0.96)] ring-1 ring-[var(--hairline)] p-[5px] shadow-[0_8px_22px_rgba(0,0,0,0.14)]">
                         <div
                           className="w-full h-full rounded-[16px] flex items-center justify-center"
                           style={{ background: accentColor }}
@@ -248,14 +242,14 @@ export function TicketDetailModal() {
                         </div>
                       </div>
 
-                      <div className="relative z-10 mt-3 flex items-center justify-center gap-1.5 max-w-full">
+                      <div className="relative z-10 mt-3 flex items-center justify-center gap-1.5 max-w-full min-w-0">
                         <span
                           className="inline-block -skew-x-12 px-2 py-0.5 text-[9.5px] font-extrabold text-white shrink-0 shadow-2xs"
                           style={{ background: accentColor }}
                         >
                           <span className="inline-block skew-x-12 tracking-wider">{badgeTag}</span>
                         </span>
-                        <h2 className="text-[19px] font-extrabold text-main leading-snug line-clamp-2">
+                        <h2 className="text-[19px] font-extrabold text-main leading-snug min-w-0 break-words line-clamp-2">
                           {heroTitle}
                         </h2>
                       </div>
@@ -273,22 +267,35 @@ export function TicketDetailModal() {
                         ••••••
                       </div>
                     ) : (
-                      <div className="flex items-baseline justify-center text-main tabular-nums">
-                        <span className="text-xl font-bold mr-0.5" style={{ color: accentColor }}>
+                      <div className="flex items-baseline justify-center text-main tabular-nums max-w-full overflow-hidden">
+                        <span
+                          className={`${splitAmt.intPart.length > 7 ? 'text-base' : 'text-xl'} font-bold mr-0.5 shrink-0`}
+                          style={{ color: accentColor }}
+                        >
                           {amountPrefix}
                           {splitAmt.symbol}
                         </span>
-                        <span className="text-[36px] font-extrabold tracking-tight leading-none">
+                        <span
+                          className={`${
+                            splitAmt.intPart.length > 7
+                              ? 'text-[26px]'
+                              : splitAmt.intPart.length > 5
+                                ? 'text-[31px]'
+                                : 'text-[36px]'
+                          } font-extrabold tracking-tight leading-none`}
+                        >
                           {splitAmt.intPart}
                         </span>
-                        <span className="text-[22px] font-bold leading-none">
+                        <span
+                          className={`${splitAmt.intPart.length > 7 ? 'text-base' : 'text-[22px]'} font-bold leading-none`}
+                        >
                           {splitAmt.decPart}
                         </span>
                       </div>
                     )}
                     <div className="mt-1 text-xs font-medium text-dim">{heroSubtitle}</div>
 
-                    <div className="mt-3.5 pt-2.5 w-full border-t border-hairline/70 flex items-end justify-between gap-2">
+                    <div className="mt-3.5 pt-2.5 w-full border-t border-hairline flex items-end justify-between gap-2">
                       <div className="text-left">
                         <div
                           className="text-[8px] font-mono font-bold tracking-[0.16em] uppercase"

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MessageSquareText, ScanLine, X } from 'lucide-react';
 import { CURRENCY_SYMBOLS, type TransactionType } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { todayIso } from '../utils/format';
 import { DynamicIcon } from '../utils/icons';
 import { SegmentedSlider } from './SegmentedSlider';
@@ -57,11 +58,20 @@ export function EntryModal() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatItems, setChatItems] = useState<ChatCandidate[]>([]);
 
+  const accountsRef = useRef(accounts);
+  const categoriesRef = useRef(categories);
+  accountsRef.current = accounts;
+  categoriesRef.current = categories;
+
+  useModalBehavior(entryModal.open, closeEntryModal);
+
   useEffect(() => {
     if (!entryModal.open) return;
     setTab(entryModal.tab || 'manual');
-    const firstAcc = accounts[0]?.id || '';
-    const secondAcc = accounts[1]?.id || firstAcc;
+    const curAccounts = accountsRef.current;
+    const curCategories = categoriesRef.current;
+    const firstAcc = curAccounts[0]?.id || '';
+    const secondAcc = curAccounts[1]?.id || firstAcc;
 
     if (entryModal.editTx) {
       const tx = entryModal.editTx;
@@ -80,10 +90,10 @@ export function EntryModal() {
       setMType(initType);
       setAmount(pf.amountCents ? (Math.abs(pf.amountCents) / 100).toFixed(2) : '');
       setToAmount(pf.toAmountCents ? (pf.toAmountCents / 100).toFixed(2) : '');
-      const firstCat = categories.find((c) => c.type === (initType === 'income' ? 'income' : 'expense'))?.id || 'other';
+      const firstCat = curCategories.find((c) => c.type === (initType === 'income' ? 'income' : 'expense'))?.id || 'other';
       setCategoryId(pf.categoryId || firstCat);
       setAccountId(pf.accountId || firstAcc);
-      setToAccountId(pf.toAccountId || secondAcc);
+      setToAccountId(pf.toAccountId || (pf.accountId && pf.accountId === secondAcc ? firstAcc : secondAcc));
       setDate(todayIso());
       setNote(pf.note || '');
       setIsRefund(Boolean(pf.isRefund));
@@ -92,7 +102,7 @@ export function EntryModal() {
       setMType(initType);
       setAmount('');
       setToAmount('');
-      const firstCat = categories.find((c) => c.type === (initType === 'income' ? 'income' : 'expense'))?.id || 'other';
+      const firstCat = curCategories.find((c) => c.type === (initType === 'income' ? 'income' : 'expense'))?.id || 'other';
       setCategoryId(firstCat);
       setAccountId(firstAcc);
       setToAccountId(secondAcc);
@@ -103,7 +113,7 @@ export function EntryModal() {
     setPreviewImg(null);
     setVisionItems([]);
     setChatItems([]);
-  }, [entryModal, accounts, categories]);
+  }, [entryModal]);
 
   if (!entryModal.open) return null;
 
@@ -207,8 +217,8 @@ export function EntryModal() {
                       : selectedCategory?.name || '选择分类'}
                 </div>
 
-                <div className="mt-2 flex items-baseline justify-center gap-1.5 w-full max-w-[320px]">
-                  <span className="text-2xl font-medium text-white/80">
+                <div className="mt-2 inline-flex items-baseline justify-center gap-1 max-w-[320px]">
+                  <span className="text-2xl font-medium text-white/80 shrink-0">
                     {CURRENCY_SYMBOLS[activeAccount?.currency || 'CNY']}
                   </span>
                   <input
@@ -217,7 +227,8 @@ export function EntryModal() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0.00"
-                    className="bg-transparent text-center text-4xl sm:text-[44px] font-bold tabular-nums text-white w-full focus:outline-none placeholder:text-white/45"
+                    style={{ width: `${Math.max(4.6, (amount || '0.00').length + 0.9)}ch` }}
+                    className="bg-transparent text-left text-4xl sm:text-[44px] font-bold tabular-nums text-white max-w-[260px] focus:outline-none placeholder:text-white/45"
                   />
                 </div>
 
@@ -373,6 +384,9 @@ export function EntryModal() {
                 source: 'ai_vision',
                 items: visionItems.filter((i) => i.selected && i.amountCents > 0),
                 isDemoMode,
+                accounts,
+                fxRates,
+                setAccounts,
                 setTransactions,
                 setSaving,
                 closeEntryModal,
@@ -406,6 +420,9 @@ export function EntryModal() {
                 source: 'ai_chat',
                 items: chatItems,
                 isDemoMode,
+                accounts,
+                fxRates,
+                setAccounts,
                 setTransactions,
                 setSaving,
                 closeEntryModal,

@@ -381,9 +381,21 @@ mcpRoutes.post('/', async (c) => {
       }
 
       if (toolName === 'list_schedules') {
-        const plans = (db.prepare('SELECT * FROM planned_expenses WHERE user_id = ? AND done = 0').all(userId) as Array<Record<string, unknown>>).map(mapPlanRow);
-        const subs = (db.prepare('SELECT * FROM subscriptions WHERE user_id = ? AND active = 1').all(userId) as Array<Record<string, unknown>>).map(mapSubRow);
-        const loans = (db.prepare('SELECT * FROM loans WHERE user_id = ? AND settled = 0').all(userId) as Array<Record<string, unknown>>).map(mapLoanRow);
+        const plans = (
+          db.prepare('SELECT * FROM planned_expenses WHERE user_id = ? AND done = 0 AND deleted_at IS NULL').all(userId) as Array<
+            Record<string, unknown>
+          >
+        ).map(mapPlanRow);
+        const subs = (
+          db.prepare('SELECT * FROM subscriptions WHERE user_id = ? AND active = 1 AND deleted_at IS NULL').all(userId) as Array<
+            Record<string, unknown>
+          >
+        ).map(mapSubRow);
+        const loans = (
+          db.prepare('SELECT * FROM loans WHERE user_id = ? AND settled = 0 AND deleted_at IS NULL').all(userId) as Array<
+            Record<string, unknown>
+          >
+        ).map(mapLoanRow);
         return c.json({
           jsonrpc: '2.0',
           id,

@@ -78,6 +78,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState({ percent: 0, loaded: 0, total: 0 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const downloadedApkPathRef = useRef<string | undefined>(undefined);
+  const lastManifestVersionRef = useRef<string | null>(null);
   const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
   const userTriggeredPwaReloadRef = useRef(false);
 
@@ -123,8 +124,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
-    void navigator.serviceWorker.getRegistration().then((reg) => {
-      if (!mounted || !reg) return;
+    const attachRegistration = (reg: ServiceWorkerRegistration | undefined) => {
+      if (!mounted || !reg || swRegRef.current === reg) return;
       swRegRef.current = reg;
       if (reg.waiting) {
         setPwaWaitingSw(true);
@@ -140,7 +141,10 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           }
         });
       });
-    });
+    };
+
+    void navigator.serviceWorker.getRegistration().then(attachRegistration);
+    void navigator.serviceWorker.ready.then(attachRegistration).catch(() => {});
 
     return () => {
       mounted = false;
@@ -165,6 +169,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           isCapacitorNative() ? readNativeAppInfo() : Promise.resolve(null),
         ]);
         if (info) setNativeInfo(info);
+        if (lastManifestVersionRef.current && lastManifestVersionRef.current !== manifest.version) {
+          setDownloadState('idle');
+          setProgress({ percent: 0, loaded: 0, total: 0 });
+          setErrorMessage(null);
+          downloadedApkPathRef.current = undefined;
+        }
+        lastManifestVersionRef.current = manifest.version;
         setLatestManifest(manifest);
 
         const resolved = resolveUpdatePlan(manifest, info);

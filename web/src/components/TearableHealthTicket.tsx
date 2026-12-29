@@ -208,7 +208,7 @@ export function TearableHealthTicket({
         } ${isCompleted ? 'opacity-90' : ''}`}
       >
         {(touchArmed || (dragging && dragDist > 4)) && (
-          <div className="pointer-events-none absolute top-1.5 sm:top-2 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap">
+          <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap">
             {isTearing && dragDist > 4 ? (
               <span
                 className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold shadow-sm border ${

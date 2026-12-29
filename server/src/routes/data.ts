@@ -12,6 +12,7 @@ import {
 import { parsePlatformCsv } from '../utils/csv-import.js';
 import { generateId } from '../utils/crypto.js';
 import { getRateToBase } from '../services/rates.js';
+import { todayIsoDate } from '../utils/money.js';
 import type { CurrencyCode } from '../../../shared/types.js';
 
 export const dataRoutes = new Hono<AuthEnv>();
@@ -98,7 +99,7 @@ dataRoutes.get('/export/csv', (c) => {
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="moneybook-export-${new Date().toISOString().slice(0, 10)}.csv"`,
+      'Content-Disposition': `attachment; filename="moneybook-export-${todayIsoDate()}.csv"`,
     },
   });
 });
@@ -113,13 +114,13 @@ dataRoutes.get('/export/json', (c) => {
     >
   ).map(mapTransactionRow);
   const plans = (
-    db.prepare('SELECT * FROM planned_expenses WHERE user_id = ?').all(user.id) as Array<Record<string, unknown>>
+    db.prepare('SELECT * FROM planned_expenses WHERE user_id = ? AND deleted_at IS NULL').all(user.id) as Array<Record<string, unknown>>
   ).map(mapPlanRow);
   const subscriptions = (
-    db.prepare('SELECT * FROM subscriptions WHERE user_id = ?').all(user.id) as Array<Record<string, unknown>>
+    db.prepare('SELECT * FROM subscriptions WHERE user_id = ? AND deleted_at IS NULL').all(user.id) as Array<Record<string, unknown>>
   ).map(mapSubRow);
   const loans = (
-    db.prepare('SELECT * FROM loans WHERE user_id = ?').all(user.id) as Array<Record<string, unknown>>
+    db.prepare('SELECT * FROM loans WHERE user_id = ? AND deleted_at IS NULL').all(user.id) as Array<Record<string, unknown>>
   ).map(mapLoanRow);
 
   const snapshot = {
@@ -142,7 +143,7 @@ dataRoutes.get('/export/json', (c) => {
   return new Response(JSON.stringify(snapshot, null, 2), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="moneybook-snapshot-${new Date().toISOString().slice(0, 10)}.json"`,
+      'Content-Disposition': `attachment; filename="moneybook-snapshot-${todayIsoDate()}.json"`,
     },
   });
 });
@@ -243,7 +244,7 @@ dataRoutes.post('/import/json', async (c) => {
           tx.toCurrency ? String(tx.toCurrency) : null,
           tx.toAmountCents !== undefined && tx.toAmountCents !== null ? Number(tx.toAmountCents) : null,
           tx.isRefund ? 1 : 0,
-          String(tx.date || now.slice(0, 10)),
+          String(tx.date || todayIsoDate()),
           String(tx.note || ''),
           String(tx.source || 'manual'),
           tx.flagged ? String(tx.flagged) : null,
@@ -264,7 +265,7 @@ dataRoutes.post('/import/json', async (c) => {
             String(p.title || '计划'),
             Number(p.amountCents || 0),
             String(p.currency || 'CNY'),
-            String(p.targetDate || now.slice(0, 10)),
+            String(p.targetDate || todayIsoDate()),
             String(p.remindTime || '10:00'),
             p.accountId ? accIdMap.get(String(p.accountId)) || null : null,
             p.categoryId ? String(p.categoryId) : 'other',
@@ -288,7 +289,7 @@ dataRoutes.post('/import/json', async (c) => {
             Number(s.amountCents || 0),
             String(s.currency || 'CNY'),
             s.cycle === '每年' || s.cycle === '每季' ? s.cycle : '每月',
-            String(s.nextDate || now.slice(0, 10)),
+            String(s.nextDate || todayIsoDate()),
             s.accountId ? accIdMap.get(String(s.accountId)) || null : null,
             String(s.color || '#6366f1'),
             now
@@ -312,7 +313,7 @@ dataRoutes.post('/import/json', async (c) => {
             Number(l.amountCents || 0),
             String(l.currency || 'CNY'),
             mappedAcc,
-            String(l.date || now.slice(0, 10)),
+            String(l.date || todayIsoDate()),
             String(l.note || ''),
             l.settled ? 1 : 0,
             l.settledAt ? String(l.settledAt) : null,

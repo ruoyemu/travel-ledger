@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { AccountItem, CategoryItem, TransactionItem } from '../../../shared/types';
+import { useApp } from '../context/AppContext';
 import { fmtCents } from '../utils/format';
 import { DynamicIcon } from '../utils/icons';
 import {
@@ -36,6 +37,7 @@ export function BillTicketStub({
   onDiscard,
   actions,
 }: BillTicketStubProps) {
+  const { displayCurrency, convertToDisplay } = useApp();
   const [discardDrag, setDiscardDrag] = useState(0);
   const [discarding, setDiscarding] = useState(false);
   const [touchArmed, setTouchArmed] = useState(false);
@@ -427,9 +429,9 @@ export function BillTicketStub({
             {amountSign}
             {fmtCents(Math.abs(tx.amountCents), tx.currency, { masked })}
           </div>
-          {tx.currency !== 'CNY' ? (
-            <div className="text-[11px] tabular-nums text-dim mt-0.5">
-              ≈ {fmtCents(Math.abs(tx.baseAmountCents), 'CNY', { masked })}
+          {tx.currency !== displayCurrency ? (
+            <div className="text-[11px] tabular-nums text-dim mt-0.5 whitespace-nowrap">
+              ≈ {fmtCents(Math.abs(convertToDisplay(tx.amountCents, tx.currency)), displayCurrency, { masked })}
             </div>
           ) : (
             <div

@@ -1,7 +1,8 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import type { AccountItem, FxRateMap, TransactionItem, TransactionType } from '../../../../shared/types';
 import { api } from '../../api/client';
-import { todayIso } from '../../utils/format';
+import { convertCents, todayIso } from '../../utils/format';
+import { applyTxBalanceDelta, createLocalId, isValidIsoDate } from '../../utils/ledgerMath';
 import type { ChatCandidate, VisionCandidate } from './EntryAiTabs';
 
 export interface EntryManualParams {
@@ -41,6 +42,10 @@ export async function submitManualEntry(p: EntryManualParams): Promise<void> {
     p.showToast('请先选择资金账户', 'error');
     return;
   }
+  if (!isValidIsoDate(p.date)) {
+    p.showToast('请选择有效的发生日期', 'error');
+    return;
+  }
   if (p.mType === 'transfer' && (!p.toAccountId || p.toAccountId === p.accountId)) {
     p.showToast('转入账户不能与转出账户相同', 'error');
     return;
@@ -57,13 +62,15 @@ export async function submitManualEntry(p: EntryManualParams): Promise<void> {
       const baseCents = Math.round(signedCents * rate);
       const targetCents =
         p.mType === 'transfer'
-          ? p.isCrossCurrencyTransfer && Number.parseFloat(p.toAmount) > 0
-            ? Math.round(Number.parseFloat(p.toAmount) * 100)
-            : Math.round(baseCents / (p.fxRates.rates[toAcc?.currency || 'CNY'] || 1))
+          ? toAcc && acc.currency === toAcc.currency
+            ? absCents
+            : p.isCrossCurrencyTransfer && Number.parseFloat(p.toAmount) > 0
+              ? Math.round(Number.parseFloat(p.toAmount) * 100)
+              : convertCents(absCents, acc.currency, toAcc?.currency || 'CNY', p.fxRates.rates)
           : null;
 
       const newTx: TransactionItem = {
-        id: p.editTx?.id || `demo_${Date.now()}`,
+        id: p.editTx?.id || createLocalId('tx'),
         type: p.mType,
         categoryId: p.mType === 'transfer' ? 'transfer' : p.categoryId,
         accountId: p.accountId,
@@ -77,30 +84,20 @@ export async function submitManualEntry(p: EntryManualParams): Promise<void> {
         isRefund: p.mType === 'expense' ? p.isRefund : false,
         date: p.date,
         note: p.note.trim(),
-        source: 'manual',
-        flagged: null,
+        source: p.editTx?.source || 'manual',
+        flagged: p.editTx?.flagged ?? null,
         deletedAt: null,
-        createdAt: new Date().toISOString(),
+        createdAt: p.editTx?.createdAt || new Date().toISOString(),
       };
 
       if (p.editTx) {
         const old = p.editTx;
         p.setTransactions((prev) => prev.map((t) => (t.id === old.id ? newTx : t)));
-        p.showToast('已修改账单', 'success');
+        p.setAccounts((prev) => applyTxBalanceDelta(applyTxBalanceDelta(prev, old, -1), newTx, 1));
+        p.showToast('已修改账单并同步账户余额', 'success');
       } else {
         p.setTransactions((prev) => [newTx, ...prev]);
-        p.setAccounts((prev) =>
-          prev.map((a) => {
-            let delta = 0;
-            if (p.mType === 'expense' && a.id === p.accountId) delta -= signedCents;
-            if (p.mType === 'income' && a.id === p.accountId) delta += signedCents;
-            if (p.mType === 'transfer') {
-              if (a.id === p.accountId) delta -= absCents;
-              if (a.id === p.toAccountId && targetCents) delta += targetCents;
-            }
-            return delta !== 0 ? { ...a, balanceCents: a.balanceCents + delta } : a;
-          })
-        );
+        p.setAccounts((prev) => applyTxBalanceDelta(prev, newTx, 1));
         p.showToast('已保存这笔账单', 'success');
       }
       if (p.keepOpen && !p.editTx) {
@@ -202,6 +199,9 @@ export async function commitAiBatch(deps: {
   source: 'ai_vision' | 'ai_chat';
   items: Array<Pick<ChatCandidate, 'type' | 'date' | 'amountCents' | 'accountId' | 'categoryId' | 'note'>>;
   isDemoMode: boolean;
+  accounts: AccountItem[];
+  fxRates: FxRateMap;
+  setAccounts: Dispatch<SetStateAction<AccountItem[]>>;
   setTransactions: Dispatch<SetStateAction<TransactionItem[]>>;
   setSaving: (v: boolean) => void;
   closeEntryModal: () => void;
@@ -216,28 +216,36 @@ export async function commitAiBatch(deps: {
   try {
     if (deps.isDemoMode) {
       const nowIso = new Date().toISOString();
-      const created: TransactionItem[] = deps.items.map((i, idx) => ({
-        id: `demo_${deps.source}_${Date.now()}_${idx}`,
-        type: i.type,
-        categoryId: i.categoryId,
-        accountId: i.accountId,
-        toAccountId: null,
-        currency: 'CNY',
-        amountCents: i.amountCents,
-        fxRateToBase: 1,
-        baseAmountCents: i.amountCents,
-        toCurrency: null,
-        toAmountCents: null,
-        isRefund: false,
-        date: i.date,
-        note: i.note,
-        source: deps.source,
-        flagged: null,
-        deletedAt: null,
-        createdAt: nowIso,
-      }));
+      const accMap = new Map(deps.accounts.map((a) => [a.id, a]));
+      const fallbackAcc = deps.accounts[0];
+      const created: TransactionItem[] = deps.items.map((i) => {
+        const acc = accMap.get(i.accountId) || fallbackAcc;
+        const currency = acc?.currency || 'CNY';
+        const rate = deps.fxRates.rates[currency] || 1;
+        return {
+          id: createLocalId('tx'),
+          type: i.type,
+          categoryId: i.categoryId,
+          accountId: acc?.id || i.accountId,
+          toAccountId: null,
+          currency,
+          amountCents: i.amountCents,
+          fxRateToBase: rate,
+          baseAmountCents: Math.round(i.amountCents * rate),
+          toCurrency: null,
+          toAmountCents: null,
+          isRefund: false,
+          date: isValidIsoDate(i.date) ? i.date : todayIso(),
+          note: i.note,
+          source: deps.source,
+          flagged: null,
+          deletedAt: null,
+          createdAt: nowIso,
+        };
+      });
       deps.setTransactions((prev) => [...created, ...prev]);
-      deps.showToast(`已成功记入 ${created.length} 笔`, 'success');
+      deps.setAccounts((prev) => created.reduce((accList, tx) => applyTxBalanceDelta(accList, tx, 1), prev));
+      deps.showToast(`已成功记入 ${created.length} 笔并同步账户余额`, 'success');
       deps.closeEntryModal();
       return;
     }

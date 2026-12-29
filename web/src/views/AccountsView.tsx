@@ -106,7 +106,7 @@ export function AccountsView() {
             open={currencyPanelOpen}
             onToggle={() => setCurrencyPanelOpen((o) => !o)}
             compact
-            className="flex-1 sm:flex-none"
+            className="flex-1 sm:flex-none sm:h-10 sm:rounded-[11px]"
           />
 
           <button
@@ -139,19 +139,19 @@ export function AccountsView() {
       <div className="glass-card rounded-[20px] overflow-hidden">
         <PeelFilmKpiCell
           covered={!allRevealed}
-          accentColor="#b85c3b"
+          accentColor="var(--accent)"
           revealedCount={revealedCount}
           totalCount={accounts.length}
           onRevealAll={handleRevealAll}
         >
-          <div className="bg-accent text-white px-4 py-4 sm:px-6 sm:py-5 flex flex-col justify-between min-h-[116px] sm:min-h-[132px]">
-            <div className="text-xs font-medium text-white/85 flex items-center justify-between gap-2">
+          <div className="bg-accent text-[var(--on-accent)] px-4 py-4 sm:px-6 sm:py-5 flex flex-col justify-between min-h-[116px] sm:min-h-[132px]">
+            <div className="text-xs font-medium opacity-85 flex items-center justify-between gap-2">
               <span className="truncate">总资产折合 ({displayCurrency})</span>
               <button
                 type="button"
                 data-no-peel="true"
                 onClick={handleCoverAll}
-                className="pressable shrink-0 px-2.5 py-0.5 rounded-full bg-black/22 hover:bg-black/34 border border-white/25 text-[11px] font-semibold text-white inline-flex items-center gap-1 transition cursor-pointer"
+                className="pressable shrink-0 px-2.5 py-0.5 rounded-full bg-black/22 hover:bg-black/34 border border-current/25 text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
                 title="一键重新贴膜隐藏全部余额"
               >
                 <PeelCornerIcon className="w-3 h-3" />
@@ -163,7 +163,7 @@ export function AccountsView() {
               <div className="text-2xl sm:text-3xl font-bold tabular-nums leading-tight whitespace-nowrap">
                 {fmtCents(totalNetWorthDisplayCents, displayCurrency, { masked: false })}
               </div>
-              <div className="text-[11px] text-white/80 tabular-nums truncate">
+              <div className="text-[11px] opacity-80 tabular-nums truncate">
                 {fxPreviewText}
               </div>
             </div>
@@ -219,7 +219,7 @@ export function AccountsView() {
           <p className="text-xs text-dim">点击上方「新增账户」添加你的银行卡或电子钱包。</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pr-4 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
           {accounts.map((acc) => (
             <PeelFilmAccountCard
               key={acc.id}
@@ -229,7 +229,7 @@ export function AccountsView() {
               isRevealed={revealedSet.has(acc.id)}
               onReveal={() => handleRevealAccount(acc.id)}
               onCover={() => handleCoverAccount(acc.id)}
-              onTransfer={() => openEntryModal('manual', 'transfer')}
+              onTransfer={() => openEntryModal('manual', 'transfer', null, { accountId: acc.id })}
               onCalibrate={() => setCalibrateAccountTarget(acc)}
             />
           ))}

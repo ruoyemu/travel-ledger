@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Check, ChevronDown, Globe, RotateCcw } from 'lucide-react';
 import {
   CURRENCY_LIST,
   CURRENCY_SYMBOLS,
   DEFAULT_RATES_TO_CNY,
+  type CurrencyCode,
 } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
 
@@ -45,6 +47,7 @@ export function CurrencySwitcherButton({
 
 export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
   const { displayCurrency, setDisplayCurrency, fxRates, updateFxRate, resetFxRates } = useApp();
+  const [drafts, setDrafts] = useState<Partial<Record<CurrencyCode, string>>>({});
 
   return (
     <div className="glass-card rounded-[20px] overflow-hidden spring-enter">
@@ -56,7 +59,10 @@ export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={resetFxRates}
+            onClick={() => {
+              setDrafts({});
+              resetFxRates();
+            }}
             className="text-[11px] text-sub hover:text-accent inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--hover-bg)] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> 恢复默认汇率
@@ -71,15 +77,16 @@ export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {/* 8-Currency Table Grid Selector */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 border-collapse">
+      {/* 8-Currency Table Grid Selector (2 cols on mobile & tablet, 4 cols on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 border-collapse">
         {CURRENCY_LIST.map((cur) => {
           const selected = displayCurrency === cur.code;
           const rateToCny = fxRates.rates[cur.code] ?? DEFAULT_RATES_TO_CNY[cur.code];
+          const inputVal = drafts[cur.code] ?? String(rateToCny);
           return (
             <div
               key={cur.code}
-              className={`p-3 sm:p-3.5 border-r border-b border-hairline transition ${
+              className={`min-w-0 p-3 sm:p-3.5 border-r border-b border-hairline transition ${
                 selected ? 'bg-accent-soft/80' : 'hover:bg-[var(--hover-bg)]/70'
               }`}
             >
@@ -91,7 +98,7 @@ export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`w-7 h-7 rounded-[8px] flex items-center justify-center text-xs font-bold shrink-0 ${
-                      selected ? 'bg-accent text-white' : 'bg-subtle text-main'
+                      selected ? 'bg-accent text-[var(--on-accent)]' : 'bg-subtle text-main'
                     }`}
                   >
                     {cur.symbol}
@@ -100,7 +107,7 @@ export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
                     <div className={`text-xs font-bold truncate ${selected ? 'text-accent' : 'text-main'}`}>
                       {cur.code} · {cur.name}
                     </div>
-                    <div className="text-[10.5px] text-dim tabular-nums">
+                    <div className="text-[10.5px] text-dim tabular-nums truncate">
                       {cur.code === 'CNY' ? '基准锚定 1.00' : `1 ${cur.code} ≈ ¥${rateToCny}`}
                     </div>
                   </div>
@@ -109,19 +116,27 @@ export function CurrencySwitcherPanel({ onClose }: { onClose: () => void }) {
               </button>
 
               {cur.code !== 'CNY' && (
-                <div className="mt-2 pt-2 border-t border-hairline/70 flex items-center justify-between gap-1.5">
+                <div className="mt-2 pt-2 border-t border-hairline flex items-center justify-between gap-1.5 min-w-0">
                   <span className="text-[10px] text-dim shrink-0">自定义(CNY)</span>
                   <input
-                    type="number"
-                    step="0.0001"
-                    min="0.0001"
-                    value={rateToCny}
+                    type="text"
+                    inputMode="decimal"
+                    value={inputVal}
                     onChange={(e) => {
-                      const v = Number.parseFloat(e.target.value);
+                      const raw = e.target.value;
+                      setDrafts((prev) => ({ ...prev, [cur.code]: raw }));
+                      const v = Number.parseFloat(raw);
                       if (Number.isFinite(v) && v > 0) updateFxRate(cur.code, v);
                     }}
+                    onBlur={() => {
+                      setDrafts((prev) => {
+                        const next = { ...prev };
+                        delete next[cur.code];
+                        return next;
+                      });
+                    }}
                     aria-label={`${cur.code} 兑人民币汇率`}
-                    className="input-surface w-20 px-2 py-0.5 rounded-[7px] text-[11px] font-mono tabular-nums text-right"
+                    className="input-surface w-20 min-w-0 px-2 py-0.5 rounded-[7px] text-[11px] font-mono tabular-nums text-right"
                   />
                 </div>
               )}

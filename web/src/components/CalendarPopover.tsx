@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SegmentedSlider } from './SegmentedSlider';
 import { useApp, type PeriodMode } from '../context/AppContext';
 import { getWeekRange } from '../utils/format';
+import { clampDayInMonth } from '../utils/ledgerMath';
 
 export function CalendarPopover({
   open,
@@ -75,7 +76,7 @@ export function CalendarPopover({
   const now = new Date();
   const selectedWeek = useMemo(() => {
     if (periodMode !== 'week') return null;
-    return getWeekRange(year, month, selectedDay || now.getDate());
+    return getWeekRange(year, month, clampDayInMonth(year, month, selectedDay || now.getDate()));
   }, [periodMode, year, month, selectedDay]);
 
   if (!open) return null;
@@ -108,7 +109,7 @@ export function CalendarPopover({
     <div
       ref={popoverRef}
       style={{ top: pos.top, left: pos.left, width: pos.width }}
-      className="fixed glass-modal rounded-[18px] p-4 z-[80] space-y-3 view-enter"
+      className="fixed glass-modal rounded-[18px] p-4 z-[80] max-h-[calc(100vh-24px)] overflow-y-auto space-y-3 view-enter"
     >
       <SegmentedSlider<PeriodMode>
         variant="solid"
@@ -177,11 +178,17 @@ export function CalendarPopover({
                     onClose();
                   }}
                   className={`h-8 rounded-[9px] text-xs tabular-nums relative flex flex-col items-center justify-center transition ${
-                    inSelectedWeek ? 'bg-accent text-white font-semibold' : 'hover:bg-[var(--hover-bg)] text-main'
+                    inSelectedWeek
+                      ? 'bg-accent text-[var(--on-accent)] font-semibold'
+                      : 'hover:bg-[var(--hover-bg)] text-main'
                   }`}
                 >
                   <span>{d}</span>
-                  {hasTx && <span className={`w-1 h-1 rounded-full ${inSelectedWeek ? 'bg-white' : 'bg-accent'}`} />}
+                  {hasTx && (
+                    <span
+                      className={`w-1 h-1 rounded-full ${inSelectedWeek ? 'bg-[var(--on-accent)]' : 'bg-accent'}`}
+                    />
+                  )}
                 </button>
               );
             })}
@@ -205,11 +212,15 @@ export function CalendarPopover({
                   onClose();
                 }}
                 className={`py-2.5 rounded-[10px] text-xs font-medium flex flex-col items-center gap-1 transition ${
-                  isSelected ? 'bg-accent text-white font-semibold' : 'input-surface hover:border-[var(--accent)] text-main'
+                  isSelected
+                    ? 'bg-accent text-[var(--on-accent)] font-semibold'
+                    : 'input-surface hover:border-[var(--accent)] text-main'
                 }`}
               >
                 <span>{m}月</span>
-                {hasTx && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-accent'}`} />}
+                {hasTx && (
+                  <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--on-accent)]' : 'bg-accent'}`} />
+                )}
               </button>
             );
           })}
@@ -230,11 +241,15 @@ export function CalendarPopover({
                   onClose();
                 }}
                 className={`py-2.5 rounded-[10px] text-xs tabular-nums flex flex-col items-center gap-1 transition ${
-                  isSelected ? 'bg-accent text-white font-semibold' : 'input-surface hover:border-[var(--accent)] text-main'
+                  isSelected
+                    ? 'bg-accent text-[var(--on-accent)] font-semibold'
+                    : 'input-surface hover:border-[var(--accent)] text-main'
                 }`}
               >
                 <span>{y}</span>
-                {hasTx && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-accent'}`} />}
+                {hasTx && (
+                  <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--on-accent)]' : 'bg-accent'}`} />
+                )}
               </button>
             );
           })}

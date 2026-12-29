@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { CheckCheck, ListChecks, Loader2, Sparkles, UploadCloud, Wand2 } from 'lucide-react';
 import type { AccountItem, CategoryItem, TransactionType } from '../../../../shared/types';
 import { fmtCents } from '../../utils/format';
@@ -44,11 +44,12 @@ export function EntryVisionTab({
   onUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   onCommit: () => void;
 }) {
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
   const selectedVision = visionItems.filter((i) => i.selected);
   const selectedVisionSum = selectedVision.reduce((s, i) => s + i.amountCents, 0);
 
   return (
-    <div className="p-5 sm:p-6 space-y-4">
+    <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
         <div className="md:col-span-5 space-y-3">
           <label className="relative rounded-[16px] border border-dashed border-[var(--card-border)] bg-subtle hover:border-[var(--accent)] transition cursor-pointer min-h-[220px] flex flex-col items-center justify-center p-4 text-center overflow-hidden">
@@ -160,14 +161,25 @@ export function EntryVisionTab({
                         ))}
                     </select>
                     <input
-                      type="number"
-                      step="0.01"
-                      value={(item.amountCents / 100).toFixed(2)}
+                      type="text"
+                      inputMode="decimal"
+                      value={amountDrafts[item.tempId] ?? (item.amountCents / 100).toFixed(2)}
                       onChange={(e) => {
-                        const v = Number.parseFloat(e.target.value);
-                        const next = [...visionItems];
-                        next[idx] = { ...item, amountCents: Number.isFinite(v) ? Math.round(v * 100) : 0 };
-                        setVisionItems(next);
+                        const raw = e.target.value;
+                        setAmountDrafts((prev) => ({ ...prev, [item.tempId]: raw }));
+                        const v = Number.parseFloat(raw);
+                        if (Number.isFinite(v) && v >= 0) {
+                          const next = [...visionItems];
+                          next[idx] = { ...item, amountCents: Math.round(v * 100) };
+                          setVisionItems(next);
+                        }
+                      }}
+                      onBlur={() => {
+                        setAmountDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[item.tempId];
+                          return next;
+                        });
                       }}
                       className="input-surface px-2 py-1 rounded-[8px] text-[11px] tabular-nums text-right text-expense font-semibold"
                     />
@@ -220,7 +232,7 @@ export function EntryChatTab({
   onCommit: () => void;
 }) {
   return (
-    <div className="p-5 sm:p-6 space-y-4">
+    <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 space-y-4">
       <div className="space-y-2">
         <label className="text-xs font-semibold text-main">用自然语言描述一笔或多笔消费，AI 自动拆分解析：</label>
         <textarea

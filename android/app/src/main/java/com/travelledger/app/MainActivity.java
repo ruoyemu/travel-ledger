@@ -44,8 +44,8 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
-        // Apply exact status bar & bottom navigation bar insets once on the root container
-        // and consume them so the WebView never double-pads the top header bar.
+        // Apply exact status bar, navigation bar & soft-keyboard IME insets once on the root container
+        // and consume them so the WebView never double-pads the top header bar while resizing cleanly for IME.
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             contentView.setBackgroundColor(Color.parseColor("#F3EFE7"));
@@ -53,7 +53,8 @@ public class MainActivity extends BridgeActivity {
                 Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(contentView);

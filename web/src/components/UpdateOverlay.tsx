@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useUpdater } from '../context/UpdateContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { formatBytes } from '../utils/appUpdater';
 
 function formatNotesLines(notes: string): string[] {
@@ -44,6 +45,8 @@ export function UpdateOverlay() {
 
   const latest = plan?.latest;
   const isForce = Boolean(latest?.force);
+  const dialogVisible = Boolean(modalOpen && plan && latest);
+  useModalBehavior(dialogVisible, dismissModal, { closeOnEscape: !isForce && !busy });
   const noteLines = latest?.notes ? formatNotesLines(latest.notes) : [];
   const sizeLabel = plan?.asset?.size ? formatBytes(plan.asset.size) : '';
   const channelBadge =
@@ -99,13 +102,13 @@ export function UpdateOverlay() {
       )}
 
       {/* Native / Manual Update Dialog */}
-      {modalOpen && plan && latest && (
+      {dialogVisible && plan && latest && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
           onClick={dismissModal}
         >
           <div
-            className="glass-card w-full max-w-[420px] rounded-[24px] p-5 sm:p-6 shadow-2xl border border-hairline space-y-4"
+            className="glass-card w-full max-w-[420px] max-h-[90dvh] overflow-y-auto rounded-[24px] p-5 sm:p-6 shadow-2xl border border-hairline space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -117,7 +120,7 @@ export function UpdateOverlay() {
                     {channelBadge}
                   </span>
                   {isForce && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#b45309]/12 text-[#b45309] px-2 py-0.5 text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--warning)_16%,transparent)] text-[var(--warning)] px-2 py-0.5 text-[11px] font-semibold">
                       重要更新
                     </span>
                   )}
@@ -193,8 +196,8 @@ export function UpdateOverlay() {
 
             {/* Unknown sources permission guidance (APK) */}
             {downloadState === 'needs_permission' && (
-              <div className="rounded-[13px] bg-[#b45309]/10 border border-[#b45309]/25 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-main leading-relaxed">
-                <ShieldAlert className="w-4 h-4 text-[#b45309] shrink-0 mt-0.5" />
+              <div className="rounded-[13px] bg-[color-mix(in_srgb,var(--warning)_12%,transparent)] border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-main leading-relaxed">
+                <ShieldAlert className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
                 <span>
                   安装包已下载并校验通过。请在刚打开的系统设置里开启「允许来自此来源的应用」，返回后点下方「继续安装」即可。
                 </span>
@@ -203,7 +206,7 @@ export function UpdateOverlay() {
 
             {/* Error notice */}
             {downloadState === 'error' && errorMessage && (
-              <div className="rounded-[13px] bg-[#b91c1c]/10 border border-[#b91c1c]/25 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#991b1b] leading-relaxed">
+              <div className="rounded-[13px] bg-expense-soft border border-[color-mix(in_srgb,var(--expense)_30%,transparent)] px-3.5 py-2.5 flex items-start gap-2 text-xs text-expense leading-relaxed">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>

@@ -34,8 +34,9 @@ export function getRateToBase(currency: CurrencyCode): number {
 
 export async function refreshFxRatesFromPublicApi(): Promise<{ ok: boolean; updated: boolean; error?: string }> {
   try {
-    // Free, no-key ECB/Frankfurter API for USD & HKD -> CNY
-    const res = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY&symbols=USD,HKD', {
+    // Free, no-key ECB/Frankfurter API for all 6 fiat foreign currencies -> CNY
+    const symbols = ['USD', 'EUR', 'JPY', 'HKD', 'GBP', 'KRW'] as const;
+    const res = await fetch(`https://api.frankfurter.dev/v1/latest?base=CNY&symbols=${symbols.join(',')}`, {
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) {
@@ -43,17 +44,11 @@ export async function refreshFxRatesFromPublicApi(): Promise<{ ok: boolean; upda
     }
     const json = (await res.json()) as { rates?: Record<string, number> };
     const usdPerCny = json.rates?.USD;
-    const hkdPerCny = json.rates?.HKD;
-
-    if (!usdPerCny || !hkdPerCny) {
+    if (!usdPerCny || usdPerCny <= 0) {
       return { ok: false, updated: false, error: '返回汇率字段缺失' };
     }
 
-    const usdToCny = Number((1 / usdPerCny).toFixed(4));
-    const hkdToCny = Number((1 / hkdPerCny).toFixed(4));
-    const usdtToCny = Number((usdToCny + 0.01).toFixed(4)); // USDT pegged closely to USD
     const now = new Date().toISOString();
-
     const db = getDb();
     const upsert = db.prepare(`
       INSERT INTO fx_rates (currency, rate_to_cny, source, updated_at)
@@ -61,8 +56,15 @@ export async function refreshFxRatesFromPublicApi(): Promise<{ ok: boolean; upda
       ON CONFLICT(currency) DO UPDATE SET rate_to_cny = excluded.rate_to_cny, source = excluded.source, updated_at = excluded.updated_at
     `);
     upsert.run('CNY', 1, now);
-    upsert.run('USD', usdToCny, now);
-    upsert.run('HKD', hkdToCny, now);
+    for (const code of symbols) {
+      const perCny = json.rates?.[code];
+      if (perCny && Number.isFinite(perCny) && perCny > 0) {
+        const rateToCny = Number((1 / perCny).toFixed(6));
+        upsert.run(code, rateToCny, now);
+      }
+    }
+    const usdToCny = Number((1 / usdPerCny).toFixed(4));
+    const usdtToCny = Number((usdToCny + 0.01).toFixed(4)); // USDT pegged closely to USD
     upsert.run('USDT', usdtToCny, now);
 
     return { ok: true, updated: true };

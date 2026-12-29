@@ -12,7 +12,7 @@ export function ToastContainer() {
   };
 
   return (
-    <div className="fixed top-6 right-4 z-[70] space-y-2 max-w-xs w-full pointer-events-none">
+    <div className="fixed top-[calc(62px+var(--safe-top))] desk:top-6 right-3 sm:right-4 z-[70] space-y-2 max-w-[calc(100vw-24px)] sm:max-w-xs w-full pointer-events-none">
       {toasts.map((t) => (
         <div
           key={t.id}

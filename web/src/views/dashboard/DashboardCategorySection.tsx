@@ -50,7 +50,7 @@ export function DashboardCategorySection({
       sumMap.set(cid, cur);
     }
     const items = Array.from(sumMap.entries())
-      .filter(([, v]) => v.cents > 0)
+      .filter(([, v]) => v.cents !== 0)
       .map(([cid, v]) => {
         const cat = catMap.get(cid);
         return {
@@ -63,7 +63,13 @@ export function DashboardCategorySection({
         };
       })
       .sort((a, b) => b.cents - a.cents);
-    return { items, total: items.reduce((s, i) => s + i.cents, 0) };
+    const chartItems = items.filter((i) => i.cents > 0);
+    return {
+      items,
+      chartItems,
+      positiveTotal: chartItems.reduce((s, i) => s + i.cents, 0),
+      total: focusTxs.reduce((s, t) => s + t.baseAmountCents, 0),
+    };
   }, [focusTxs, catMap]);
 
   useEffect(() => {
@@ -90,22 +96,22 @@ export function DashboardCategorySection({
     if (categoryTab !== 'composition' || !donutCanvasRef.current) return;
     donutChartRef.current?.destroy();
 
-    const items =
-      categoryBreakdown.items.length > 0
-        ? categoryBreakdown.items
-        : [{ id: 'empty', name: '暂无数据', color: '#dcd4c6', cents: 1 }];
+    const hasRealSlices = categoryBreakdown.chartItems.length > 0;
+    const slices = hasRealSlices
+      ? categoryBreakdown.chartItems
+      : [{ id: 'empty', name: '暂无数据', color: '#dcd4c6', cents: 1 }];
     donutChartRef.current = new Chart(donutCanvasRef.current, {
       type: 'doughnut',
       data: {
-        labels: items.map((i) => i.name),
+        labels: slices.map((i) => i.name),
         datasets: [
           {
-            data: items.map((i) => i.cents / 100),
-            backgroundColor: items.map((i) => i.color),
+            data: slices.map((i) => i.cents / 100),
+            backgroundColor: slices.map((i) => i.color),
             borderWidth: 0,
-            borderRadius: items.length > 1 ? 8 : 0,
-            spacing: items.length > 1 ? 3 : 0,
-            hoverOffset: 7,
+            borderRadius: slices.length > 1 ? 8 : 0,
+            spacing: slices.length > 1 ? 3 : 0,
+            hoverOffset: hasRealSlices ? 7 : 0,
           },
         ],
       },
@@ -114,22 +120,39 @@ export function DashboardCategorySection({
         maintainAspectRatio: false,
         cutout: '72%',
         onHover: (_evt, elements) => {
-          setHoveredCatIdx(elements.length > 0 ? elements[0].index : null);
+          setHoveredCatIdx(hasRealSlices && elements.length > 0 ? elements[0].index : null);
         },
         onClick: (_evt, elements) => {
-          if (elements.length > 0 && categoryBreakdown.items[elements[0].index]) {
-            setDetailCategoryId(categoryBreakdown.items[elements[0].index].id);
+          if (hasRealSlices && elements.length > 0 && categoryBreakdown.chartItems[elements[0].index]) {
+            setDetailCategoryId(categoryBreakdown.chartItems[elements[0].index].id);
             setCategoryTab('detail');
           }
         },
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            enabled: hasRealSlices,
+            displayColors: false,
+            callbacks: {
+              label: (ctx) => {
+                const slice = categoryBreakdown.chartItems[ctx.dataIndex];
+                if (!slice) return '';
+                const pct =
+                  categoryBreakdown.positiveTotal > 0
+                    ? Math.round((slice.cents / categoryBreakdown.positiveTotal) * 100)
+                    : 0;
+                return `${slice.name}: ${fmtDisp(slice.cents)} (${pct}%)`;
+              },
+            },
+          },
+        },
       },
     });
 
     return () => {
       donutChartRef.current?.destroy();
     };
-  }, [categoryBreakdown, categoryTab, theme]);
+  }, [categoryBreakdown, categoryTab, theme, privacyMask, fmtDisp]);
 
   return (
     <div className="w-full border-t border-hairline pt-6 space-y-4">
@@ -180,15 +203,15 @@ export function DashboardCategorySection({
           <div className="desk:col-span-5 lg:col-span-4 relative h-48 desk:h-56 flex items-center justify-center">
             <canvas ref={donutCanvasRef} className="cursor-pointer" />
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
-              {hoveredCatIdx !== null && categoryBreakdown.items[hoveredCatIdx] ? (
+              {hoveredCatIdx !== null && categoryBreakdown.chartItems[hoveredCatIdx] ? (
                 <>
                   <span className="text-xl font-bold tabular-nums text-main leading-none">
-                    {categoryBreakdown.total > 0
-                      ? `${Math.round((categoryBreakdown.items[hoveredCatIdx].cents / categoryBreakdown.total) * 100)}%`
+                    {categoryBreakdown.positiveTotal > 0
+                      ? `${Math.round((categoryBreakdown.chartItems[hoveredCatIdx].cents / categoryBreakdown.positiveTotal) * 100)}%`
                       : '0%'}
                   </span>
                   <span className="text-xs font-medium text-sub mt-1 truncate max-w-[96px]">
-                    {categoryBreakdown.items[hoveredCatIdx].name}
+                    {categoryBreakdown.chartItems[hoveredCatIdx].name}
                   </span>
                 </>
               ) : (
@@ -202,24 +225,28 @@ export function DashboardCategorySection({
             </div>
           </div>
 
-          <div className="desk:col-span-7 lg:col-span-8 divide-y divide-hairline max-h-[340px] overflow-y-auto pr-1">
+          <div className="desk:col-span-7 lg:col-span-8 divide-y divide-hairline">
             {categoryBreakdown.items.length === 0 ? (
               <div className="text-sm text-dim py-8 text-center">暂无分类数据</div>
             ) : (
-              categoryBreakdown.items.map((it, idx) => {
-                const pct = categoryBreakdown.total > 0 ? Math.round((it.cents / categoryBreakdown.total) * 100) : 0;
-                const highlighted = hoveredCatIdx === idx;
+              categoryBreakdown.items.map((it) => {
+                const chartIdx = categoryBreakdown.chartItems.findIndex((c) => c.id === it.id);
+                const pct =
+                  it.cents > 0 && categoryBreakdown.positiveTotal > 0
+                    ? Math.round((it.cents / categoryBreakdown.positiveTotal) * 100)
+                    : 0;
+                const highlighted = chartIdx >= 0 && hoveredCatIdx === chartIdx;
                 return (
                   <div
                     key={it.id}
-                    onMouseEnter={() => setHoveredCatIdx(idx)}
+                    onMouseEnter={() => setHoveredCatIdx(chartIdx >= 0 ? chartIdx : null)}
                     onMouseLeave={() => setHoveredCatIdx(null)}
                     onClick={() => {
                       setDetailCategoryId(it.id);
                       setCategoryTab('detail');
                     }}
                     title={`点击查看「${it.name}」的账单明细`}
-                    className={`py-3 px-2.5 sm:px-3 rounded-[11px] space-y-2 transition cursor-pointer ${
+                    className={`py-3 px-2.5 sm:px-3 first:rounded-t-[11px] last:rounded-b-[11px] space-y-2 transition cursor-pointer ${
                       highlighted ? 'bg-accent-soft' : 'hover:bg-[var(--hover-bg)]'
                     }`}
                   >
@@ -234,12 +261,16 @@ export function DashboardCategorySection({
                         <div className="min-w-0">
                           <div className="text-sm font-semibold text-main truncate">{it.name}</div>
                           <div className="text-[11px] text-dim tabular-nums">
-                            {it.count} 笔 · 占 {pct}%
+                            {it.cents < 0 ? `${it.count} 笔 · 净退款冲抵` : `${it.count} 笔 · 占 ${pct}%`}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-sm font-bold tabular-nums text-main whitespace-nowrap">
+                        <span
+                          className={`text-sm font-bold tabular-nums whitespace-nowrap ${
+                            it.cents < 0 ? 'text-income' : 'text-main'
+                          }`}
+                        >
                           {fmtDisp(it.cents)}
                         </span>
                         <ChevronRight className="w-3.5 h-3.5 text-dim" />

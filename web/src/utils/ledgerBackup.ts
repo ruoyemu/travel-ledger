@@ -8,7 +8,9 @@ import type {
   TransactionItem,
 } from '../../../shared/types';
 
-const rawAppVersion = (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '2.4.4';
+import { todayIso } from './format';
+
+const rawAppVersion = (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '2.5.0';
 export const APP_VERSION = rawAppVersion.startsWith('IS ') ? rawAppVersion : `IS ${rawAppVersion}`;
 
 export interface LedgerSnapshotPayload {
@@ -116,7 +118,7 @@ export function downloadClientBlob(content: string, filename: string, mime: stri
 }
 
 export function exportLedgerJson(snapshot: LedgerSnapshotPayload): void {
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const stamp = todayIso().replace(/-/g, '');
   downloadClientBlob(
     JSON.stringify(snapshot, null, 2),
     `travel-ledger-snapshot-${stamp}.json`,
@@ -136,7 +138,7 @@ export function exportLedgerCsv(transactions: TransactionItem[]): void {
       `"${t.note.replace(/"/g, '""')}"`,
     ].join(',')
   );
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const stamp = todayIso().replace(/-/g, '');
   downloadClientBlob(
     '\uFEFF' + [header, ...rows].join('\r\n'),
     `travel-ledger-export-${stamp}.csv`,
@@ -151,11 +153,16 @@ export function parseLedgerSnapshotText(text: string): {
   plannedExpenses?: PlannedExpenseItem[];
   subscriptions?: SubscriptionItem[];
   loans?: LoanItem[];
+  fxRates?: FxRateMap;
 } {
   const parsed = JSON.parse(text);
-  if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) {
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) {
     throw new Error('快照文件格式不正确');
   }
+  const fxRates =
+    parsed.fxRates && typeof parsed.fxRates === 'object' && parsed.fxRates.rates && typeof parsed.fxRates.rates === 'object'
+      ? (parsed.fxRates as FxRateMap)
+      : undefined;
   return {
     accounts: parsed.accounts,
     categories: Array.isArray(parsed.categories) ? parsed.categories : undefined,
@@ -163,7 +170,30 @@ export function parseLedgerSnapshotText(text: string): {
     plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : undefined,
     subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : undefined,
     loans: Array.isArray(parsed.loans) ? parsed.loans : undefined,
+    fxRates,
   };
+}
+
+export interface EncryptedBackupPayload {
+  format: 'travel-ledger-encrypted-backup';
+  version: number;
+  cipher: string;
+  kdf: string;
+  exportedAt: string;
+  salt: string;
+  iv: string;
+  ciphertext: string;
+}
+
+export function isEncryptedBackupPayload(obj: unknown): obj is EncryptedBackupPayload {
+  if (!obj || typeof obj !== 'object') return false;
+  const r = obj as Record<string, unknown>;
+  return (
+    r.format === 'travel-ledger-encrypted-backup' &&
+    typeof r.salt === 'string' &&
+    typeof r.iv === 'string' &&
+    typeof r.ciphertext === 'string'
+  );
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -174,7 +204,16 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export async function encryptSnapshotPayload(plainJson: string, passphrase: string) {
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(b64);
+  const out = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function encryptSnapshotPayload(plainJson: string, passphrase: string): Promise<EncryptedBackupPayload> {
   const enc = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -197,4 +236,51 @@ export async function encryptSnapshotPayload(plainJson: string, passphrase: stri
     iv: bytesToBase64(iv),
     ciphertext: bytesToBase64(new Uint8Array(cipherBuf)),
   };
+}
+
+export async function decryptSnapshotPayload(
+  payload: EncryptedBackupPayload,
+  passphrase: string
+): Promise<string> {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const salt = base64ToBytes(payload.salt);
+  const iv = base64ToBytes(payload.iv);
+  const ciphertext = base64ToBytes(payload.ciphertext);
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+  return dec.decode(plainBuf);
+}
+
+/** Reads plain JSON or AES-256-GCM encrypted `.enc.json` backup file (prompting for passphrase if encrypted). */
+export async function readAndParseLedgerBackupFile(
+  file: File,
+  promptPassphrase: () => string | null
+) {
+  let plainText = await file.text();
+  let rawObj: unknown;
+  try {
+    rawObj = JSON.parse(plainText);
+  } catch {
+    throw new Error('文件不是有效的 JSON 格式');
+  }
+
+  if (isEncryptedBackupPayload(rawObj)) {
+    const passphrase = promptPassphrase();
+    if (!passphrase) return null;
+    try {
+      plainText = await decryptSnapshotPayload(rawObj, passphrase);
+    } catch {
+      throw new Error('解密失败：口令不正确或加密文件已损坏');
+    }
+  }
+
+  return parseLedgerSnapshotText(plainText);
 }

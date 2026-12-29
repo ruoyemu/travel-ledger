@@ -1,6 +1,7 @@
 import iconv from 'iconv-lite';
 import type { AccountItem, CategoryItem, CsvImportCandidate, TransactionItem, TransactionType } from '../../../shared/types.js';
 import { generateId } from './crypto.js';
+import { todayIsoDate } from './money.js';
 
 const EXPENSE_RULES: Array<{ categoryId: string; keywords: string[] }> = [
   { categoryId: 'food', keywords: ['餐饮', '美团', '饿了么', '星巴克', '瑞幸', '麦当劳', '肯德基', '霸王茶姬', '喜茶', '奈雪', '奶茶', '咖啡', '火锅', '烧烤', '食堂', '超市', '盒马', '山姆', '生鲜', '外卖', '烘焙', '面包', '便利店', '7-11', '罗森', '全家', '小吃', '面馆', '餐厅', '饭店'] },
@@ -60,7 +61,7 @@ function parseCsvLine(line: string): string[] {
 
 function normalizeDate(raw: string): string {
   const match = raw.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-  if (!match) return new Date().toISOString().slice(0, 10);
+  if (!match) return todayIsoDate();
   return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
 }
 
@@ -204,7 +205,7 @@ export function parsePlatformCsv(opts: {
     const goods = colGoods >= 0 ? cols[colGoods] || '' : '';
     const payMethod = colPayMethod >= 0 ? cols[colPayMethod] || '' : '';
     const platformCat = colPlatformCat >= 0 ? cols[colPlatformCat] || '' : '';
-    const date = colTime >= 0 ? normalizeDate(cols[colTime] || '') : new Date().toISOString().slice(0, 10);
+    const date = colTime >= 0 ? normalizeDate(cols[colTime] || '') : todayIsoDate();
 
     const combinedText = `${platformCat} ${merchant} ${goods} ${payMethod}`;
     const isInternalTransfer =

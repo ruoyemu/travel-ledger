@@ -32,23 +32,24 @@ export function HealthSummaryStrip({
       <button
         type="button"
         onClick={() => onSelectKind('plan')}
-        className={`text-left px-3.5 py-4 sm:px-6 sm:py-5 transition relative cursor-pointer ${
+        className={`min-w-0 text-left px-3 py-3.5 sm:px-6 sm:py-5 transition relative cursor-pointer ${
           kindFilter === 'plan' ? 'bg-[#d97706]/10' : 'hover:bg-[var(--hover-bg)]'
         }`}
       >
         {kindFilter === 'plan' && (
           <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: HEALTH_ENTRY_COLORS.plan }} />
         )}
-        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1.5">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.plan }} />
-            <span>待办计划</span>
+        {kindFilter === 'plan' && (
+          <span
+            className="absolute top-2 right-2 text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white leading-none whitespace-nowrap"
+            style={{ background: HEALTH_ENTRY_COLORS.plan }}
+          >
+            已筛
           </span>
-          {kindFilter === 'plan' && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white" style={{ background: HEALTH_ENTRY_COLORS.plan }}>
-              已筛
-            </span>
-          )}
+        )}
+        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center gap-1.5 min-w-0">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.plan }} />
+          <span className="whitespace-nowrap truncate">待办计划</span>
         </div>
         <div className="flex items-baseline gap-1 mt-1.5">
           <span className="text-2xl sm:text-[30px] font-bold tabular-nums text-main leading-none">{pendingPlansCount}</span>
@@ -62,23 +63,24 @@ export function HealthSummaryStrip({
       <button
         type="button"
         onClick={() => onSelectKind('sub')}
-        className={`text-left px-3.5 py-4 sm:px-6 sm:py-5 transition relative cursor-pointer ${
+        className={`min-w-0 text-left px-3 py-3.5 sm:px-6 sm:py-5 transition relative cursor-pointer ${
           kindFilter === 'sub' ? 'bg-[#6366f1]/10' : 'hover:bg-[var(--hover-bg)]'
         }`}
       >
         {kindFilter === 'sub' && (
           <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: HEALTH_ENTRY_COLORS.sub }} />
         )}
-        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1.5">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.sub }} />
-            <span>周期订阅</span>
+        {kindFilter === 'sub' && (
+          <span
+            className="absolute top-2 right-2 text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white leading-none whitespace-nowrap"
+            style={{ background: HEALTH_ENTRY_COLORS.sub }}
+          >
+            已筛
           </span>
-          {kindFilter === 'sub' && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white" style={{ background: HEALTH_ENTRY_COLORS.sub }}>
-              已筛
-            </span>
-          )}
+        )}
+        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center gap-1.5 min-w-0">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.sub }} />
+          <span className="whitespace-nowrap truncate">周期订阅</span>
         </div>
         <div className="flex items-baseline gap-1 mt-1.5">
           <span className="text-2xl sm:text-[30px] font-bold tabular-nums text-main leading-none">{subscriptionsCount}</span>
@@ -92,23 +94,24 @@ export function HealthSummaryStrip({
       <button
         type="button"
         onClick={() => onSelectKind('loan')}
-        className={`text-left px-3.5 py-4 sm:px-6 sm:py-5 transition relative cursor-pointer ${
+        className={`min-w-0 text-left px-3 py-3.5 sm:px-6 sm:py-5 transition relative cursor-pointer ${
           kindFilter === 'loan' ? 'bg-[#059669]/12' : 'bg-expense-soft/65 hover:bg-expense-soft'
         }`}
       >
         {kindFilter === 'loan' && (
           <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: HEALTH_ENTRY_COLORS.lend }} />
         )}
-        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center justify-between gap-1.5">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.lend }} />
-            <span>未结借贷</span>
+        {kindFilter === 'loan' && (
+          <span
+            className="absolute top-2 right-2 text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white leading-none whitespace-nowrap"
+            style={{ background: HEALTH_ENTRY_COLORS.lend }}
+          >
+            已筛
           </span>
-          {kindFilter === 'loan' && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white" style={{ background: HEALTH_ENTRY_COLORS.lend }}>
-              已筛
-            </span>
-          )}
+        )}
+        <div className="text-[11px] sm:text-xs font-medium text-sub flex items-center gap-1.5 min-w-0">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: HEALTH_ENTRY_COLORS.lend }} />
+          <span className="whitespace-nowrap truncate">未结借贷</span>
         </div>
         <div className="flex items-baseline gap-1 mt-1.5">
           <span className="text-2xl sm:text-[30px] font-bold tabular-nums text-main leading-none">{openLoansCount}</span>

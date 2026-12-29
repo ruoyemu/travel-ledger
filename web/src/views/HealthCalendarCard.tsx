@@ -3,16 +3,16 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { AccountItem, LoanItem, PlannedExpenseItem, SubscriptionItem } from '../../../shared/types';
 import { HEALTH_ENTRY_COLORS, type UnifiedHealthEntry } from '../components/TearableHealthTicket';
 import { daysBetweenIso } from '../utils/format';
+import { isValidIsoDate } from '../utils/ledgerMath';
 
 export function buildHealthEntryMeta(
   entry: UnifiedHealthEntry,
   today: string,
-  accMap: Map<string, AccountItem>,
-  paidSubSet: Set<string>
+  accMap: Map<string, AccountItem>
 ): { subtitleText: string; noteText: string; isCompleted: boolean } {
   if (entry.kind === 'plan') {
     const p = entry.data;
-    const left = daysBetweenIso(today, p.targetDate);
+    const left = isValidIsoDate(p.targetDate) ? daysBetweenIso(today, p.targetDate) : 0;
     const statusText = p.done ? '已完成并入账' : left === 0 ? '今天到期' : left > 0 ? `还剩 ${left} 天` : `已过 ${-left} 天`;
     return {
       subtitleText: `${p.targetDate} ${p.remindTime} · ${statusText}`,
@@ -22,7 +22,7 @@ export function buildHealthEntryMeta(
   }
   if (entry.kind === 'sub') {
     const s = entry.data;
-    const isPaid = paidSubSet.has(s.id);
+    const isPaid = Boolean(s.paidCycleDate && s.paidCycleDate === s.nextDate);
     const accName = (s.accountId && accMap.get(s.accountId)?.name) || '默认账户';
     return {
       subtitleText: `${s.cycle} · 下次 ${s.nextDate} · ${accName}${isPaid ? ' · 本期已扣款' : ''}`,
@@ -196,7 +196,7 @@ export function HealthCalendarCard({
                 <span
                   className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-semibold tabular-nums flex items-center justify-center ${
                     isSelected
-                      ? 'bg-accent text-white'
+                      ? 'bg-accent text-[var(--on-accent)]'
                       : isToday
                         ? 'ring-1 ring-[var(--accent)] text-accent'
                         : 'text-main'

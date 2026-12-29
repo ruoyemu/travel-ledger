@@ -84,7 +84,7 @@ function AppShell() {
       />
 
       <div
-        className={`flex flex-col min-h-screen pb-24 desk:pb-16 transition-[padding] duration-200 ${
+        className={`flex flex-col min-h-screen pb-[calc(96px+var(--safe-bottom))] desk:pb-16 transition-[padding] duration-200 ${
           sidebarCollapsed ? 'desk:pl-[72px]' : 'desk:pl-[232px]'
         }`}
       >

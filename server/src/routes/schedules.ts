@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { z } from 'zod';
 import { getDb, withTransaction } from '../db/connection.js';
 import { requireAuth, type AuthEnv } from '../utils/auth.js';
 import { generateId } from '../utils/crypto.js';
@@ -10,9 +9,16 @@ import {
   mapSubRow,
   softDeleteTransaction,
 } from '../services/ledger.js';
-import { advanceSubscriptionDate, formatMoney, todayIsoDate } from '../utils/money.js';
-import { buildIcsEvent } from '../utils/ics.js';
+import { advanceSubscriptionDate, todayIsoDate } from '../utils/money.js';
 import type { CurrencyCode } from '../../../shared/types.js';
+import {
+  convertToAccountCurrencyCents,
+  loanBodySchema,
+  planBodySchema,
+  resolveUserAccount,
+  subBodySchema,
+} from './scheduleHelpers.js';
+import { registerScheduleTrashAndIcsRoutes } from './scheduleTrashAndIcs.js';
 
 export const scheduleRoutes = new Hono<AuthEnv>();
 scheduleRoutes.use('*', requireAuth);
@@ -53,18 +59,7 @@ scheduleRoutes.get('/all', (c) => {
 // --- Planned Expenses ---
 scheduleRoutes.post('/plans', async (c) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
-  const schema = z.object({
-    title: z.string().min(1, '请输入计划名称').max(80),
-    amountCents: z.number().int().positive('金额必须大于 0'),
-    currency: z.enum(['CNY', 'USD', 'EUR', 'JPY', 'HKD', 'GBP', 'KRW', 'USDT']).default('CNY'),
-    targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    remindTime: z.string().regex(/^\d{2}:\d{2}$/).default('10:00'),
-    accountId: z.string().nullable().optional(),
-    categoryId: z.string().nullable().optional(),
-    note: z.string().max(240).optional(),
-  });
-  const parsed = schema.safeParse(body);
+  const parsed = planBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
 
   const id = generateId('pln');
@@ -90,37 +85,67 @@ scheduleRoutes.post('/plans', async (c) => {
   return c.json({ plan: mapPlanRow(row) }, 201);
 });
 
+scheduleRoutes.put('/plans/:id', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const parsed = planBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
+
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT id FROM planned_expenses WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+    .get(id, user.id);
+  if (!existing) return c.json({ error: '计划不存在' }, 404);
+
+  db.prepare(`
+    UPDATE planned_expenses
+    SET title = ?, amount_cents = ?, currency = ?, target_date = ?, remind_time = ?, account_id = ?, category_id = ?, note = ?
+    WHERE id = ? AND user_id = ?
+  `).run(
+    parsed.data.title.trim(),
+    parsed.data.amountCents,
+    parsed.data.currency,
+    parsed.data.targetDate,
+    parsed.data.remindTime,
+    parsed.data.accountId || null,
+    parsed.data.categoryId || 'other',
+    (parsed.data.note || '').trim(),
+    id,
+    user.id
+  );
+  const row = db.prepare('SELECT * FROM planned_expenses WHERE id = ?').get(id) as Record<string, unknown>;
+  return c.json({ plan: mapPlanRow(row) });
+});
+
 scheduleRoutes.post('/plans/:id/execute', async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
   const db = getDb();
-  const row = db.prepare('SELECT * FROM planned_expenses WHERE id = ? AND user_id = ?').get(id, user.id) as
-    | Record<string, unknown>
-    | undefined;
+  const row = db
+    .prepare('SELECT * FROM planned_expenses WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+    .get(id, user.id) as Record<string, unknown> | undefined;
   if (!row) return c.json({ error: '计划不存在' }, 404);
   if (row.done) return c.json({ error: '该计划已完成' }, 400);
 
   const plan = mapPlanRow(row);
-  let accountId = plan.accountId;
-  if (!accountId) {
-    const firstAcc = db.prepare('SELECT id FROM accounts WHERE user_id = ? LIMIT 1').get(user.id) as
-      | { id: string }
-      | undefined;
-    accountId = firstAcc?.id || null;
-  }
-  if (!accountId) return c.json({ error: '请先创建资金账户' }, 400);
+  const acc = resolveUserAccount(user.id, plan.accountId);
+  if (!acc) return c.json({ error: '请先创建资金账户' }, 400);
 
-  const tx = createTransactionRecord(user.id, {
-    type: 'expense',
-    accountId,
-    categoryId: plan.categoryId || 'other',
-    amountCents: plan.amountCents,
-    date: todayIsoDate(),
-    note: `${plan.title}${plan.note ? `（${plan.note}）` : ''}`,
-    source: 'manual',
+  const accountAmountCents = convertToAccountCurrencyCents(plan.amountCents, plan.currency, acc.currency);
+  const tx = withTransaction(() => {
+    const created = createTransactionRecord(user.id, {
+      type: 'expense',
+      accountId: acc.id,
+      categoryId: plan.categoryId || 'other',
+      amountCents: accountAmountCents,
+      date: todayIsoDate(),
+      note: `${plan.title}${plan.note ? `（${plan.note}）` : ''}`,
+      source: 'manual',
+    });
+    db.prepare('UPDATE planned_expenses SET done = 1 WHERE id = ? AND user_id = ?').run(id, user.id);
+    return created;
   });
 
-  db.prepare('UPDATE planned_expenses SET done = 1 WHERE id = ? AND user_id = ?').run(id, user.id);
   return c.json({ ok: true, transaction: tx });
 });
 
@@ -141,10 +166,10 @@ scheduleRoutes.post('/plans/:id/undo', (c) => {
     const matchedTx = db
       .prepare(
         `SELECT id FROM transactions
-         WHERE user_id = ? AND type = 'expense' AND amount_cents = ? AND note = ? AND deleted_at IS NULL
+         WHERE user_id = ? AND type = 'expense' AND note = ? AND deleted_at IS NULL
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(user.id, plan.amountCents, expectedNote) as { id: string } | undefined;
+      .get(user.id, expectedNote) as { id: string } | undefined;
 
     if (matchedTx) {
       softDeleteTransaction(user.id, matchedTx.id);
@@ -160,24 +185,14 @@ scheduleRoutes.delete('/plans/:id', (c) => {
   const id = c.req.param('id');
   getDb()
     .prepare('UPDATE planned_expenses SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
-    .run(new Date().toISOString(), id, user.id);
+    .run(todayIsoDate(), id, user.id);
   return c.json({ ok: true });
 });
 
 // --- Subscriptions ---
 scheduleRoutes.post('/subscriptions', async (c) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
-  const schema = z.object({
-    name: z.string().min(1, '请输入订阅名称').max(80),
-    amountCents: z.number().int().positive('金额必须大于 0'),
-    currency: z.enum(['CNY', 'USD', 'EUR', 'JPY', 'HKD', 'GBP', 'KRW', 'USDT']).default('CNY'),
-    cycle: z.enum(['每月', '每季', '每年']).default('每月'),
-    nextDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    accountId: z.string().nullable().optional(),
-    color: z.string().max(20).default('#6366f1'),
-  });
-  const parsed = schema.safeParse(body);
+  const parsed = subBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
 
   const id = generateId('sub');
@@ -202,39 +217,68 @@ scheduleRoutes.post('/subscriptions', async (c) => {
   return c.json({ subscription: mapSubRow(row) }, 201);
 });
 
+scheduleRoutes.put('/subscriptions/:id', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const parsed = subBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
+
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT id FROM subscriptions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+    .get(id, user.id);
+  if (!existing) return c.json({ error: '订阅不存在' }, 404);
+
+  db.prepare(`
+    UPDATE subscriptions
+    SET name = ?, amount_cents = ?, currency = ?, cycle = ?, next_date = ?, account_id = ?, color = ?
+    WHERE id = ? AND user_id = ?
+  `).run(
+    parsed.data.name.trim(),
+    parsed.data.amountCents,
+    parsed.data.currency,
+    parsed.data.cycle,
+    parsed.data.nextDate,
+    parsed.data.accountId || null,
+    parsed.data.color,
+    id,
+    user.id
+  );
+  const row = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as Record<string, unknown>;
+  return c.json({ subscription: mapSubRow(row) });
+});
+
 scheduleRoutes.post('/subscriptions/:id/record', (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
   const db = getDb();
-  const row = db.prepare('SELECT * FROM subscriptions WHERE id = ? AND user_id = ?').get(id, user.id) as
-    | Record<string, unknown>
-    | undefined;
+  const row = db
+    .prepare('SELECT * FROM subscriptions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+    .get(id, user.id) as Record<string, unknown> | undefined;
   if (!row) return c.json({ error: '订阅不存在' }, 404);
   const sub = mapSubRow(row);
 
-  let accountId = sub.accountId;
-  if (!accountId) {
-    const firstAcc = db.prepare('SELECT id FROM accounts WHERE user_id = ? LIMIT 1').get(user.id) as
-      | { id: string }
-      | undefined;
-    accountId = firstAcc?.id || null;
-  }
-  if (!accountId) return c.json({ error: '请先创建资金账户' }, 400);
+  const acc = resolveUserAccount(user.id, sub.accountId);
+  if (!acc) return c.json({ error: '请先创建资金账户' }, 400);
 
-  const tx = createTransactionRecord(user.id, {
-    type: 'expense',
-    accountId,
-    categoryId: 'sub',
-    amountCents: sub.amountCents,
-    date: todayIsoDate(),
-    note: `${sub.name}（周期订阅扣款）`,
-    source: 'manual',
+  const accountAmountCents = convertToAccountCurrencyCents(sub.amountCents, sub.currency, acc.currency);
+  const { tx, updated } = withTransaction(() => {
+    const created = createTransactionRecord(user.id, {
+      type: 'expense',
+      accountId: acc.id,
+      categoryId: 'sub',
+      amountCents: accountAmountCents,
+      date: todayIsoDate(),
+      note: `${sub.name}（周期订阅扣款）`,
+      source: 'manual',
+    });
+    const nextDate = advanceSubscriptionDate(sub.nextDate, sub.cycle);
+    db.prepare('UPDATE subscriptions SET next_date = ? WHERE id = ? AND user_id = ?').run(nextDate, id, user.id);
+    const nextRow = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as Record<string, unknown>;
+    return { tx: created, updated: mapSubRow(nextRow) };
   });
 
-  const nextDate = advanceSubscriptionDate(sub.nextDate, sub.cycle);
-  db.prepare('UPDATE subscriptions SET next_date = ? WHERE id = ? AND user_id = ?').run(nextDate, id, user.id);
-  const updated = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as Record<string, unknown>;
-  return c.json({ subscription: mapSubRow(updated), transaction: tx });
+  return c.json({ subscription: updated, transaction: tx });
 });
 
 scheduleRoutes.delete('/subscriptions/:id', (c) => {
@@ -242,23 +286,14 @@ scheduleRoutes.delete('/subscriptions/:id', (c) => {
   const id = c.req.param('id');
   getDb()
     .prepare('UPDATE subscriptions SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
-    .run(new Date().toISOString(), id, user.id);
+    .run(todayIsoDate(), id, user.id);
   return c.json({ ok: true });
 });
 
 // --- Loans (linked to account balances WITHOUT polluting expense/income reports) ---
 scheduleRoutes.post('/loans', async (c) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
-  const schema = z.object({
-    person: z.string().min(1, '请输入往来对象').max(50),
-    direction: z.enum(['lend', 'borrow']),
-    amountCents: z.number().int().positive('金额必须大于 0'),
-    accountId: z.string().min(1, '请选择关联资金账户'),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    note: z.string().max(240).optional(),
-  });
-  const parsed = schema.safeParse(body);
+  const parsed = loanBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
 
   try {
@@ -288,7 +323,6 @@ scheduleRoutes.post('/loans', async (c) => {
         now
       );
 
-      // Balance linkage: lend deducts from account (receivable increases), borrow adds to account (payable increases)
       const delta = parsed.data.direction === 'lend' ? -parsed.data.amountCents : parsed.data.amountCents;
       db.prepare('UPDATE accounts SET balance_cents = balance_cents + ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
         delta,
@@ -306,20 +340,81 @@ scheduleRoutes.post('/loans', async (c) => {
   }
 });
 
+scheduleRoutes.put('/loans/:id', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const parsed = loanBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message || '参数无效' }, 400);
+
+  try {
+    const loan = withTransaction((db) => {
+      const oldRow = db
+        .prepare('SELECT * FROM loans WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+        .get(id, user.id) as Record<string, unknown> | undefined;
+      if (!oldRow) throw new Error('借贷记录不存在');
+      const old = mapLoanRow(oldRow);
+
+      const acc = db
+        .prepare('SELECT id, currency FROM accounts WHERE id = ? AND user_id = ?')
+        .get(parsed.data.accountId, user.id) as { id: string; currency: CurrencyCode } | undefined;
+      if (!acc) throw new Error('关联资金账户不存在');
+
+      const now = new Date().toISOString();
+      if (!old.settled) {
+        const oldEffect = old.direction === 'lend' ? -old.amountCents : old.amountCents;
+        const newEffect = parsed.data.direction === 'lend' ? -parsed.data.amountCents : parsed.data.amountCents;
+        db.prepare('UPDATE accounts SET balance_cents = balance_cents - ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
+          oldEffect,
+          now,
+          old.accountId,
+          user.id
+        );
+        db.prepare('UPDATE accounts SET balance_cents = balance_cents + ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
+          newEffect,
+          now,
+          acc.id,
+          user.id
+        );
+      }
+
+      db.prepare(`
+        UPDATE loans
+        SET person = ?, direction = ?, amount_cents = ?, currency = ?, account_id = ?, date = ?, note = ?
+        WHERE id = ? AND user_id = ?
+      `).run(
+        parsed.data.person.trim(),
+        parsed.data.direction,
+        parsed.data.amountCents,
+        acc.currency,
+        acc.id,
+        parsed.data.date || old.date,
+        (parsed.data.note || '').trim(),
+        id,
+        user.id
+      );
+
+      const updated = db.prepare('SELECT * FROM loans WHERE id = ?').get(id) as Record<string, unknown>;
+      return mapLoanRow(updated);
+    });
+    return c.json({ loan });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : '更新借贷失败' }, 400);
+  }
+});
+
 scheduleRoutes.post('/loans/:id/settle', (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
   try {
     const loan = withTransaction((db) => {
-      const row = db.prepare('SELECT * FROM loans WHERE id = ? AND user_id = ?').get(id, user.id) as
-        | Record<string, unknown>
-        | undefined;
+      const row = db
+        .prepare('SELECT * FROM loans WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+        .get(id, user.id) as Record<string, unknown> | undefined;
       if (!row) throw new Error('借贷记录不存在');
       const item = mapLoanRow(row);
       const nextSettled = !item.settled;
       const now = new Date().toISOString();
 
-      // Settling a lend adds money back; settling a borrow deducts money; un-settling reverses it
       const sign = nextSettled ? 1 : -1;
       const delta = (item.direction === 'lend' ? item.amountCents : -item.amountCents) * sign;
 
@@ -355,7 +450,6 @@ scheduleRoutes.delete('/loans/:id', (c) => {
     if (!row) return;
     const item = mapLoanRow(row);
     const now = new Date().toISOString();
-    // If unsettled, revert balance when moving to recycle bin
     if (!item.settled) {
       const revert = item.direction === 'lend' ? item.amountCents : -item.amountCents;
       db.prepare('UPDATE accounts SET balance_cents = balance_cents + ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
@@ -365,154 +459,9 @@ scheduleRoutes.delete('/loans/:id', (c) => {
         user.id
       );
     }
-    db.prepare('UPDATE loans SET deleted_at = ? WHERE id = ? AND user_id = ?').run(now, id, user.id);
+    db.prepare('UPDATE loans SET deleted_at = ? WHERE id = ? AND user_id = ?').run(todayIsoDate(), id, user.id);
   });
   return c.json({ ok: true });
 });
 
-// --- Recycle Bin Operations for Plans / Subscriptions / Loans ---
-const TABLE_MAP: Record<string, string> = {
-  plans: 'planned_expenses',
-  subscriptions: 'subscriptions',
-  loans: 'loans',
-};
-
-scheduleRoutes.post('/:kind/:id/restore', (c) => {
-  const user = c.get('user');
-  const kind = c.req.param('kind');
-  const id = c.req.param('id');
-  const table = TABLE_MAP[kind];
-  if (!table) return c.json({ error: '无效类型' }, 400);
-
-  withTransaction((db) => {
-    const row = db
-      .prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL`)
-      .get(id, user.id) as Record<string, unknown> | undefined;
-    if (!row) return;
-    if (kind === 'loans') {
-      const item = mapLoanRow(row);
-      if (!item.settled) {
-        const delta = item.direction === 'lend' ? -item.amountCents : item.amountCents;
-        db.prepare('UPDATE accounts SET balance_cents = balance_cents + ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
-          delta,
-          new Date().toISOString(),
-          item.accountId,
-          user.id
-        );
-      }
-    }
-    db.prepare(`UPDATE ${table} SET deleted_at = NULL WHERE id = ? AND user_id = ?`).run(id, user.id);
-  });
-  return c.json({ ok: true });
-});
-
-scheduleRoutes.delete('/:kind/:id/permanent', (c) => {
-  const user = c.get('user');
-  const kind = c.req.param('kind');
-  const id = c.req.param('id');
-  const table = TABLE_MAP[kind];
-  if (!table) return c.json({ error: '无效类型' }, 400);
-
-  getDb().prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL`).run(id, user.id);
-  return c.json({ ok: true });
-});
-
-scheduleRoutes.post('/:kind/trash/restore-all', (c) => {
-  const user = c.get('user');
-  const kind = c.req.param('kind');
-  const table = TABLE_MAP[kind];
-  if (!table) return c.json({ error: '无效类型' }, 400);
-
-  let count = 0;
-  withTransaction((db) => {
-    const rows = db
-      .prepare(`SELECT * FROM ${table} WHERE user_id = ? AND deleted_at IS NOT NULL`)
-      .all(user.id) as Array<Record<string, unknown>>;
-    count = rows.length;
-    const now = new Date().toISOString();
-    if (kind === 'loans') {
-      for (const r of rows) {
-        const item = mapLoanRow(r);
-        if (!item.settled) {
-          const delta = item.direction === 'lend' ? -item.amountCents : item.amountCents;
-          db.prepare('UPDATE accounts SET balance_cents = balance_cents + ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
-            delta,
-            now,
-            item.accountId,
-            user.id
-          );
-        }
-      }
-    }
-    db.prepare(`UPDATE ${table} SET deleted_at = NULL WHERE user_id = ? AND deleted_at IS NOT NULL`).run(user.id);
-  });
-  return c.json({ restored: count });
-});
-
-scheduleRoutes.delete('/:kind/trash/empty', (c) => {
-  const user = c.get('user');
-  const kind = c.req.param('kind');
-  const table = TABLE_MAP[kind];
-  if (!table) return c.json({ error: '无效类型' }, 400);
-
-  const info = getDb()
-    .prepare(`DELETE FROM ${table} WHERE user_id = ? AND deleted_at IS NOT NULL`)
-    .run(user.id);
-  return c.json({ deleted: Number(info.changes) });
-});
-
-// --- .ics Calendar Export for Plans & Subscriptions ---
-scheduleRoutes.get('/ics/:kind/:id', (c) => {
-  const user = c.get('user');
-  const kind = c.req.param('kind');
-  const id = c.req.param('id');
-  const db = getDb();
-
-  if (kind === 'plan') {
-    const row = db.prepare('SELECT * FROM planned_expenses WHERE id = ? AND user_id = ?').get(id, user.id) as
-      | Record<string, unknown>
-      | undefined;
-    if (!row) return c.json({ error: '未找到计划' }, 404);
-    const p = mapPlanRow(row);
-    const ics = buildIcsEvent({
-      uid: p.id,
-      title: `[MoneyBook] ${p.title} (${formatMoney(p.amountCents, p.currency)})`,
-      description: p.note || 'MoneyBook 预计支出提醒',
-      date: p.targetDate,
-      time: p.remindTime,
-      alarmMinutesBefore: 10,
-    });
-    return new Response(ics, {
-      headers: {
-        'Content-Type': 'text/calendar; charset=utf-8',
-        'Content-Disposition': `attachment; filename="moneybook-plan-${p.id}.ics"`,
-      },
-    });
-  }
-
-  if (kind === 'sub') {
-    const row = db.prepare('SELECT * FROM subscriptions WHERE id = ? AND user_id = ?').get(id, user.id) as
-      | Record<string, unknown>
-      | undefined;
-    if (!row) return c.json({ error: '未找到订阅' }, 404);
-    const s = mapSubRow(row);
-    const recurrence = s.cycle === '每年' ? 'YEARLY' : s.cycle === '每季' ? 'QUARTERLY' : 'MONTHLY';
-    const ics = buildIcsEvent({
-      uid: s.id,
-      title: `[MoneyBook 订阅] ${s.name} (${formatMoney(s.amountCents, s.currency)})`,
-      description: `周期扣款：${s.cycle}，扣款金额 ${formatMoney(s.amountCents, s.currency)}`,
-      date: s.nextDate,
-      time: '09:00',
-      alarmMinutesBefore: 60,
-      recurrence,
-    });
-    return new Response(ics, {
-      headers: {
-        'Content-Type': 'text/calendar; charset=utf-8',
-        'Content-Disposition': `attachment; filename="moneybook-sub-${s.id}.ics"`,
-      },
-    });
-  }
-
-  return c.json({ error: '无效类型' }, 400);
-});
+registerScheduleTrashAndIcsRoutes(scheduleRoutes);

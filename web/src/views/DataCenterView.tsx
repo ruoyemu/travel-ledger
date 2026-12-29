@@ -232,11 +232,11 @@ export function DataCenterView() {
 
         <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-sub">
-            从之前导出的旅费账簿 JSON 快照恢复个人全部账本数据：
+            从之前导出的旅费账簿 JSON 快照或 <code className="font-mono">.enc.json</code> 加密包恢复全部数据：
           </div>
           <label className="inline-flex items-center gap-2 px-4 h-10 rounded-[11px] btn-secondary text-xs font-semibold cursor-pointer">
             <Upload className="w-3.5 h-3.5" />
-            <span>{restoring ? '正在恢复...' : '选择 JSON 快照恢复'}</span>
+            <span>{restoring ? '正在恢复...' : '选择 JSON / 加密包恢复'}</span>
             <input type="file" accept=".json,application/json" disabled={restoring} onChange={handleJsonRestore} className="hidden" />
           </label>
         </div>

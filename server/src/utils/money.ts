@@ -23,9 +23,22 @@ export function todayIsoDate(): string {
   return `${y}-${m}-${day}`;
 }
 
+export function daysAgoIsoDate(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function advanceSubscriptionDate(isoDate: string, cycle: '每月' | '每季' | '每年'): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   const monthsToAdd = cycle === '每年' ? 12 : cycle === '每季' ? 3 : 1;
-  const target = new Date(y, (m || 1) - 1 + monthsToAdd, d || 1);
-  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+  const totalMonths = (y || new Date().getFullYear()) * 12 + ((m || 1) - 1) + monthsToAdd;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  const maxDay = new Date(nextYear, nextMonth, 0).getDate();
+  const nextDay = Math.max(1, Math.min(d || 1, maxDay));
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`;
 }

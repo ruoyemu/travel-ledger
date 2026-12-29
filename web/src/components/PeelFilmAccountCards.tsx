@@ -30,6 +30,7 @@ export function PeelFilmKpiCell({
 }) {
   const {
     containerRef,
+    overlayRef,
     geometry,
     animatingOut,
     handlePointerDown,
@@ -49,6 +50,7 @@ export function PeelFilmKpiCell({
 
       {showFilm && (
         <div
+          ref={overlayRef}
           onPointerDown={(e) => handlePointerDown(e, false)}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
@@ -143,6 +145,7 @@ export function PeelFilmAccountCard({
 }) {
   const {
     containerRef,
+    overlayRef,
     geometry,
     dragging,
     animatingOut,
@@ -188,7 +191,7 @@ export function PeelFilmAccountCard({
               <span>余额</span>
             </div>
             <div className="mt-1.5 min-h-[44px] flex items-center">
-              <div className="text-3xl sm:text-[34px] font-bold tabular-nums tracking-tight leading-none whitespace-nowrap">
+              <div className="text-2xl sm:text-[28px] lg:text-[32px] font-bold tabular-nums tracking-tight leading-none truncate">
                 {fmtCents(acc.balanceCents, acc.currency, { masked: false })}
               </div>
             </div>
@@ -235,6 +238,7 @@ export function PeelFilmAccountCard({
 
       {showFilm && (
         <div
+          ref={overlayRef}
           onPointerDown={(e) => handlePointerDown(e, false)}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}

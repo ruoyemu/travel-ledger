@@ -256,6 +256,7 @@ export function useFreePeelGesture(
   const compact = Boolean(opts?.compact);
   const peelThreshold = compact ? 0.28 : PEEL_THRESHOLD_RATIO;
   const containerRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const [animatingOut, setAnimatingOut] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -344,11 +345,13 @@ export function useFreePeelGesture(
     cancelRaf();
     const isTouch = e.pointerType === 'touch';
     const engageNow = !isTouch || immediate;
+    // Always bind pointer capture to the always-mounted overlay (never the pull-tab which unmounts at >= 96%)
+    const capTarget = overlayRef.current || e.currentTarget;
     if (engageNow) {
       e.preventDefault();
       e.stopPropagation();
       try {
-        e.currentTarget.setPointerCapture(e.pointerId);
+        capTarget.setPointerCapture(e.pointerId);
       } catch {
         // ignore
       }
@@ -360,7 +363,7 @@ export function useFreePeelGesture(
       active: true,
       engaged: engageNow,
       pointerId: e.pointerId,
-      captureEl: engageNow ? e.currentTarget : null,
+      captureEl: engageNow ? capTarget : null,
       startX: e.clientX,
       startY: e.clientY,
       startTime: performance.now(),
@@ -385,11 +388,12 @@ export function useFreePeelGesture(
     if (!st.engaged) {
       if (dist < 10) return;
       if (Math.abs(dx) >= Math.abs(dy) * 1.25) {
+        const capTarget = overlayRef.current || e.currentTarget;
         st.engaged = true;
-        st.captureEl = e.currentTarget;
+        st.captureEl = capTarget;
         setDragging(true);
         try {
-          e.currentTarget.setPointerCapture(e.pointerId);
+          capTarget.setPointerCapture(e.pointerId);
         } catch {
           // ignore
         }
@@ -476,6 +480,7 @@ export function useFreePeelGesture(
 
   return {
     containerRef,
+    overlayRef,
     geometry,
     dragging,
     animatingOut,
@@ -541,9 +546,9 @@ export function PeelCurlSvg({
           x2={geometry.gradEnd.x}
           y2={geometry.gradEnd.y}
         >
-          <stop offset="0%" stopColor={accentColor} stopOpacity="0.18" />
-          <stop offset="65%" stopColor={accentColor} stopOpacity="0.09" />
-          <stop offset="100%" stopColor={accentColor} stopOpacity="0.04" />
+          <stop offset="0%" style={{ stopColor: accentColor, stopOpacity: 0.18 }} />
+          <stop offset="65%" style={{ stopColor: accentColor, stopOpacity: 0.09 }} />
+          <stop offset="100%" style={{ stopColor: accentColor, stopOpacity: 0.04 }} />
         </linearGradient>
 
         <filter id={`ds_${uid}`} x="-35%" y="-35%" width="170%" height="170%">

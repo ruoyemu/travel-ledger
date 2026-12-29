@@ -12,7 +12,7 @@ const createAccountSchema = z.object({
   name: z.string().min(1, '请输入账户名称').max(50),
   type: z.enum(['银行卡', '电子钱包', '现金', '外币账户', '数字资产']),
   currency: z.enum(['CNY', 'USD', 'EUR', 'JPY', 'HKD', 'GBP', 'KRW', 'USDT']).default('CNY'),
-  balanceCents: z.number().int().min(0, 'V1 正资产账户期初余额不能为负').default(0),
+  balanceCents: z.number().int().min(0, '期初余额不能为负').default(0),
   color: z.string().max(20).optional(),
   icon: z.string().max(30).optional(),
 });
@@ -154,6 +154,12 @@ accountRoutes.delete('/:id', (c) => {
     .get(id, id, user.id) as { cnt: number };
   if (txRow.cnt > 0) {
     return c.json({ error: '该账户下存在关联账单，暂不可直接删除' }, 400);
+  }
+  const loanRow = db
+    .prepare('SELECT COUNT(*) AS cnt FROM loans WHERE account_id = ? AND user_id = ?')
+    .get(id, user.id) as { cnt: number };
+  if (loanRow.cnt > 0) {
+    return c.json({ error: '该账户下存在关联借贷记录，暂不可直接删除' }, 400);
   }
   db.prepare('DELETE FROM accounts WHERE id = ? AND user_id = ?').run(id, user.id);
   return c.json({ ok: true });

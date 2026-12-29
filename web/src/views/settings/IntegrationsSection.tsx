@@ -45,6 +45,12 @@ export function IntegrationsSection({
   };
 
   async function saveAiConfig() {
+    const trimmedKey = aiApiKey.trim();
+    const maskedHint = trimmedKey
+      ? trimmedKey.length >= 8
+        ? `${trimmedKey.slice(0, 3)}••••${trimmedKey.slice(-4)}`
+        : '••••'
+      : undefined;
     setSettings((prev) =>
       prev
         ? {
@@ -53,7 +59,8 @@ export function IntegrationsSection({
             aiModel: aiModel.trim(),
             aiDedupEnabled: aiDedup,
             aiPrivacyMode: aiPrivacy,
-            hasAiApiKey: Boolean(aiApiKey.trim()) || prev.hasAiApiKey,
+            hasAiApiKey: Boolean(trimmedKey) || prev.hasAiApiKey,
+            aiApiKeyHint: maskedHint ?? prev.aiApiKeyHint,
           }
         : prev
     );
@@ -104,17 +111,23 @@ export function IntegrationsSection({
         {/* BYOK AI Config */}
         <div className="glass-card rounded-[20px] p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
                 <Sparkles className="w-4 h-4" />
               </span>
-              <div>
-                <h3 className="font-serif-display text-lg font-semibold text-main">AI 多模态识图与洞察 (BYOK)</h3>
+              <div className="min-w-0">
+                <h3 className="font-serif-display text-base sm:text-lg font-semibold text-main leading-snug">
+                  AI 多模态识图与洞察 (BYOK)
+                </h3>
                 <p className="text-xs text-dim">兼容 Gemini / DeepSeek / Qwen-VL / OpenAI</p>
               </div>
             </div>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-accent-soft text-accent font-medium shrink-0">
-              {settings?.hasAiApiKey ? `已配置 (${settings.aiApiKeyHint})` : '未配置'}
+              {settings?.hasAiApiKey
+                ? settings.aiApiKeyHint
+                  ? `已配置 (${settings.aiApiKeyHint})`
+                  : '已配置'
+                : '未配置'}
             </span>
           </div>
 
@@ -197,14 +210,16 @@ export function IntegrationsSection({
         </div>
 
         {/* MCP Server Console */}
-        <div ref={mcpSectionRef} className="glass-card rounded-[20px] p-5 sm:p-6 space-y-4 scroll-mt-6">
+        <div ref={mcpSectionRef} className="glass-card rounded-[20px] p-5 sm:p-6 space-y-4 scroll-mt-20 desk:scroll-mt-6">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
                 <Cpu className="w-4 h-4" />
               </span>
-              <div>
-                <h3 className="font-serif-display text-lg font-semibold text-main">OpenClaw MCP 控制台</h3>
+              <div className="min-w-0">
+                <h3 className="font-serif-display text-base sm:text-lg font-semibold text-main leading-snug">
+                  OpenClaw MCP 控制台
+                </h3>
                 <p className="text-xs text-dim">Streamable HTTP · 连接外部 AI 助手查账/记账</p>
               </div>
             </div>
@@ -305,14 +320,16 @@ export function IntegrationsSection({
       </div>
 
       {/* OpenClaw 每日提醒 / Webhook 推送 */}
-      <div ref={webhookSectionRef} className="glass-card rounded-[20px] p-5 sm:p-6 space-y-4 scroll-mt-6">
+      <div ref={webhookSectionRef} className="glass-card rounded-[20px] p-5 sm:p-6 space-y-4 scroll-mt-20 desk:scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <BellRing className="w-4 h-4" />
             </span>
-            <div>
-              <h3 className="font-serif-display text-lg font-semibold text-main">OpenClaw 每日提醒 · Webhook 推送</h3>
+            <div className="min-w-0">
+              <h3 className="font-serif-display text-base sm:text-lg font-semibold text-main leading-snug">
+                OpenClaw 每日提醒 · Webhook 推送
+              </h3>
               <p className="text-xs text-dim">预计支出与周期订阅到期准点推送，状态同步显示于「运行状态」</p>
             </div>
           </div>

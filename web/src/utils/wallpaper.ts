@@ -58,23 +58,25 @@ export async function compressWallpaperImage(
     return rawUrl;
   }
 
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('无法解析该图片文件，请更换 JPG / PNG / WebP 图片'));
+    el.src = rawUrl;
+  });
+
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) {
+    throw new Error('图片尺寸无效，请更换其他图片');
+  }
+
+  const scale = Math.min(1, maxEdge / Math.max(w, h));
+  if (scale >= 1 && rawUrl.length < 900_000) {
+    return rawUrl;
+  }
+
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('图片解码失败'));
-      el.src = rawUrl;
-    });
-
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    if (!w || !h) return rawUrl;
-
-    const scale = Math.min(1, maxEdge / Math.max(w, h));
-    if (scale >= 1 && rawUrl.length < 900_000) {
-      return rawUrl;
-    }
-
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));

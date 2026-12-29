@@ -304,7 +304,22 @@ export function updateTransactionRecord(
       if (!toAcc) throw new Error('转入账户不存在');
       toCurrency = String(toAcc.currency) as CurrencyCode;
       const rawAmt = patch.amountCents !== undefined ? Math.abs(Math.round(patch.amountCents)) : Math.abs(oldTx.amountCents);
-      toAmountCents = patch.toAmountCents ?? (toCurrency === currency ? rawAmt : oldTx.toAmountCents ?? rawAmt);
+      if (patch.toAmountCents !== undefined && patch.toAmountCents !== null && patch.toAmountCents > 0) {
+        toAmountCents = Math.round(patch.toAmountCents);
+      } else if (toCurrency === currency) {
+        toAmountCents = rawAmt;
+      } else if (
+        patch.amountCents !== undefined ||
+        nextAccId !== oldTx.accountId ||
+        nextToAccId !== oldTx.toAccountId ||
+        oldTx.toAmountCents === null
+      ) {
+        const fromBase = toBaseCents(rawAmt, getRateToBase(currency));
+        const toRate = getRateToBase(toCurrency);
+        toAmountCents = Math.round(fromBase / toRate);
+      } else {
+        toAmountCents = oldTx.toAmountCents;
+      }
     }
 
     const isRefund = nextType === 'expense' && (patch.isRefund !== undefined ? patch.isRefund : oldTx.isRefund);

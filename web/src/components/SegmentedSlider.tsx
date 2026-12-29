@@ -68,6 +68,8 @@ export function SegmentedSlider<T extends string>({
     0,
     options.findIndex((o) => o.value === value)
   );
+  const optionsKey = options.map((o) => o.value).join('|');
+  const optionsCount = options.length;
 
   const measureAndSync = useCallback(
     (snap = true) => {
@@ -75,7 +77,7 @@ export function SegmentedSlider<T extends string>({
       const pill = pillRef.current;
       if (!container || !pill) return;
 
-      const metrics: ButtonMetric[] = options.map((_, i) => {
+      const metrics: ButtonMetric[] = Array.from({ length: optionsCount }, (_, i) => {
         const el = btnRefs.current[i];
         if (!el) return { left: 0, width: 0, center: 0 };
         const left = el.offsetLeft;
@@ -92,7 +94,7 @@ export function SegmentedSlider<T extends string>({
       }
       setReady(true);
     },
-    [options, activeIdx]
+    [optionsKey, optionsCount, activeIdx]
   );
 
   useLayoutEffect(() => {
@@ -258,7 +260,7 @@ export function SegmentedSlider<T extends string>({
     variant === 'glass-dark'
       ? 'text-[#282622] font-semibold'
       : variant === 'solid'
-        ? 'text-white font-semibold'
+        ? 'text-[var(--on-accent)] font-semibold'
         : 'text-[var(--accent)] font-semibold';
 
   const inactiveTextClass =

@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import type { CurrencyCode } from '../../../../shared/types';
 
 export function DashboardKpiCard({
   monthLabel,
@@ -22,6 +23,8 @@ export function DashboardKpiCard({
   budgetInput,
   setBudgetInput,
   onSaveBudget,
+  displayCurrency,
+  currencySymbol,
   fmtDisp,
   onToggleBudget,
 }: {
@@ -46,11 +49,14 @@ export function DashboardKpiCard({
   budgetInput: string;
   setBudgetInput: (v: string) => void;
   onSaveBudget: () => void;
+  displayCurrency: CurrencyCode;
+  currencySymbol: string;
   fmtDisp: (cnyCents: number) => string;
   onToggleBudget: () => void;
 }) {
   const expenseActive = kpiFlow === 'expense';
   const incomeActive = kpiFlow === 'income';
+  const suppressClickRef = useRef(false);
   const swipeRef = useRef<{ active: boolean; pointerId: number; startX: number; startY: number; switched: boolean }>({
     active: false,
     pointerId: -1,
@@ -80,14 +86,22 @@ export function DashboardKpiCard({
     }
     if (Math.abs(dx) >= 24) {
       st.switched = true;
+      suppressClickRef.current = true;
       onSelectKpiFlow(dx > 0 ? 'income' : 'expense');
     }
   };
 
   const handleKpiSwipeEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (swipeRef.current.pointerId === e.pointerId) {
+      const hadSwitched = swipeRef.current.switched;
       swipeRef.current.active = false;
       swipeRef.current.pointerId = -1;
+      swipeRef.current.switched = false;
+      if (hadSwitched) {
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 120);
+      }
     }
   };
 
@@ -103,14 +117,17 @@ export function DashboardKpiCard({
       >
         <button
           type="button"
-          onClick={() => onSelectKpiFlow('expense')}
+          onClick={() => {
+            if (suppressClickRef.current) return;
+            onSelectKpiFlow('expense');
+          }}
           className={`relative text-left px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between transition cursor-pointer ${
-            expenseActive ? 'bg-accent text-white' : 'hover:bg-[var(--hover-bg)] text-main'
+            expenseActive ? 'bg-accent text-[var(--on-accent)]' : 'hover:bg-[var(--hover-bg)] text-main'
           }`}
         >
           <div
             className={`text-[11px] sm:text-xs font-medium flex items-center justify-between gap-1 ${
-              expenseActive ? 'text-white/85' : 'text-sub'
+              expenseActive ? 'opacity-85' : 'text-sub'
             }`}
           >
             <span className="truncate">本月支出</span>
@@ -118,14 +135,14 @@ export function DashboardKpiCard({
           </div>
           <div
             className={`text-base sm:text-2xl font-bold tabular-nums mt-1.5 truncate ${
-              expenseActive ? 'text-white' : 'text-expense'
+              expenseActive ? 'text-[var(--on-accent)]' : 'text-expense'
             }`}
           >
             {fmtDisp(totalExpenseCents)}
           </div>
           <div
             className={`text-[11px] mt-1.5 leading-snug truncate tabular-nums ${
-              expenseActive ? 'text-white/80' : 'text-dim'
+              expenseActive ? 'opacity-80' : 'text-dim'
             }`}
           >
             结余 {fmtDisp(netBalanceCents)} · {expenseCount} 笔
@@ -134,14 +151,17 @@ export function DashboardKpiCard({
 
         <button
           type="button"
-          onClick={() => onSelectKpiFlow('income')}
+          onClick={() => {
+            if (suppressClickRef.current) return;
+            onSelectKpiFlow('income');
+          }}
           className={`relative text-left px-3.5 py-3.5 sm:px-5 sm:py-5 flex flex-col justify-between transition cursor-pointer ${
-            incomeActive ? 'bg-[var(--income)] text-white' : 'hover:bg-[var(--hover-bg)] text-main'
+            incomeActive ? 'bg-[var(--income)] text-[var(--on-income)]' : 'hover:bg-[var(--hover-bg)] text-main'
           }`}
         >
           <div
             className={`text-[11px] sm:text-xs font-medium flex items-center justify-between gap-1 ${
-              incomeActive ? 'text-white/85' : 'text-sub'
+              incomeActive ? 'opacity-85' : 'text-sub'
             }`}
           >
             <span className="truncate">本月收入</span>
@@ -149,14 +169,14 @@ export function DashboardKpiCard({
           </div>
           <div
             className={`text-base sm:text-2xl font-bold tabular-nums mt-1.5 truncate ${
-              incomeActive ? 'text-white' : 'text-income'
+              incomeActive ? 'text-[var(--on-income)]' : 'text-income'
             }`}
           >
             {fmtDisp(totalIncomeCents)}
           </div>
           <div
             className={`text-[11px] mt-1.5 leading-snug truncate tabular-nums ${
-              incomeActive ? 'text-white/80' : 'text-dim'
+              incomeActive ? 'opacity-80' : 'text-dim'
             }`}
           >
             本月入账 · {incomeCount} 笔
@@ -195,56 +215,69 @@ export function DashboardKpiCard({
         </div>
       </div>
 
-      {/* Monthly Budget Bar */}
-      <div
+      {/* Monthly Budget Bar (Separated summary + clean hatched bar, zero overlap across all % and currencies) */}
+      <button
+        type="button"
         onClick={onToggleBudget}
-        className="cursor-pointer border-t border-hairline px-4 py-3 sm:px-5 sm:py-3.5 bg-[rgba(var(--card-rgb),0.55)] hover:bg-[var(--hover-bg)] transition"
+        className="w-full text-left cursor-pointer border-t border-hairline px-4 py-3.5 sm:px-5 sm:py-4 bg-[rgba(var(--card-rgb),0.55)] hover:bg-[var(--hover-bg)] transition"
         title="点击调整本月预算"
       >
-        <div className="relative h-12 rounded-[13px] overflow-hidden border border-hairline budget-hatched-track flex items-center">
-          <div
-            className="h-full transition-all duration-500 ease-out"
-            style={{
-              width: `${Math.max(budgetPct, 6)}%`,
-              background:
-                budgetPct >= 88
-                  ? 'linear-gradient(90deg, #d45b47, #b83b3b)'
-                  : 'linear-gradient(90deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent))',
-            }}
-          />
-          <div className="absolute inset-0 px-3.5 flex items-center justify-between gap-2 text-xs pointer-events-none">
-            <div className="flex flex-col justify-center">
-              <span className={`text-[10px] font-medium ${budgetPct >= 28 ? 'text-white/85' : 'text-sub'}`}>
-                本月已花 {budgetPct}%
-              </span>
-              <span className={`font-bold tabular-nums leading-tight ${budgetPct >= 28 ? 'text-white' : 'text-main'}`}>
-                {fmtDisp(monthExpenseForBudget)}
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-sub">
+              本月已花{' '}
+              <span className={`font-bold tabular-nums ${budgetPct >= 88 ? 'text-expense' : 'text-accent'}`}>
+                {budgetPct}%
               </span>
             </div>
-            <div className="text-right flex flex-col justify-center">
-              <span className={`text-[10px] font-medium ${budgetPct >= 82 ? 'text-white/85' : 'text-sub'}`}>
-                {budgetLeft >= 0 ? `预算还剩 · 每天可花 ${fmtDisp(dailyAllowanceCents)}` : '本月预算已超支'}
-              </span>
-              <span className={`font-bold tabular-nums leading-tight ${budgetPct >= 82 ? 'text-white' : 'text-main'}`}>
-                {fmtDisp(Math.abs(budgetLeft))}
-              </span>
+            <div className="text-sm sm:text-[15px] font-bold tabular-nums text-main mt-0.5 truncate">
+              {fmtDisp(monthExpenseForBudget)}
+            </div>
+          </div>
+          <div className="min-w-0 text-right">
+            <div className={`text-[11px] font-medium truncate ${budgetLeft >= 0 ? 'text-sub' : 'text-expense'}`}>
+              {budgetLeft >= 0 ? `预算还剩 · 日均可花 ${fmtDisp(dailyAllowanceCents)}` : '本月预算已超支'}
+            </div>
+            <div
+              className={`text-sm sm:text-[15px] font-bold tabular-nums mt-0.5 truncate ${
+                budgetLeft >= 0 ? 'text-main' : 'text-expense'
+              }`}
+            >
+              {fmtDisp(Math.abs(budgetLeft))}
             </div>
           </div>
         </div>
-      </div>
+        <div className="mt-2.5 h-2.5 rounded-full overflow-hidden border border-hairline budget-hatched-track">
+          <div
+            className="h-full rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: `${budgetPct > 0 ? Math.max(budgetPct, 3) : 0}%`,
+              background:
+                budgetPct >= 88
+                  ? 'linear-gradient(90deg, var(--expense), #b83b3b)'
+                  : 'linear-gradient(90deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent))',
+            }}
+          />
+        </div>
+      </button>
 
       {budgetExpanded && (
         <div className="border-t border-hairline px-4 py-3 sm:px-5 bg-[var(--surface-subtle)]/55 flex flex-wrap items-center justify-between gap-2.5">
-          <span className="text-xs text-sub tabular-nums">当前月度总预算：{fmtDisp(monthlyBudgetCents)}</span>
+          <span className="text-xs text-sub tabular-nums">
+            当前月度总预算（{displayCurrency}）：{fmtDisp(monthlyBudgetCents)}
+          </span>
           <div className="flex items-center gap-2">
-            <input
-              type="number"
-              step="100"
-              value={budgetInput}
-              onChange={(e) => setBudgetInput(e.target.value)}
-              className="input-surface w-32 px-2.5 py-1.5 rounded-[9px] text-xs tabular-nums"
-              placeholder="输入预算金额"
-            />
+            <div className="relative flex items-center">
+              <span className="absolute left-2.5 text-xs text-dim font-mono pointer-events-none">{currencySymbol}</span>
+              <input
+                type="number"
+                step="100"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                className="input-surface w-36 pl-7 pr-2.5 py-1.5 rounded-[9px] text-xs tabular-nums"
+                placeholder="输入预算金额"
+              />
+            </div>
             <button
               type="button"
               onClick={onSaveBudget}

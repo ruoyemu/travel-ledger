@@ -75,6 +75,7 @@ export interface PlannedExpenseItem {
   note: string;
   done: boolean;
   notifiedAt: string | null;
+  linkedTxId?: string | null;
   deletedAt?: string | null;
 }
 
@@ -89,6 +90,8 @@ export interface SubscriptionItem {
   color: string;
   active: boolean;
   lastNotifiedDate: string | null;
+  paidCycleDate?: string | null;
+  linkedTxId?: string | null;
   deletedAt?: string | null;
 }
 

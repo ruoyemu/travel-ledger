@@ -11,6 +11,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Repeat, Ticket } from 'lucide-
 import type { CurrencyCode } from '../../../shared/types';
 import { useApp } from '../context/AppContext';
 import { daysBetweenIso, fmtCents, todayIso } from '../utils/format';
+import { isValidIsoDate } from '../utils/ledgerMath';
 import {
   HaloWatermark,
   LaserBarcode,
@@ -80,7 +81,7 @@ export function TicketDeckCard() {
         title: p.title,
         subtitle: `${p.remindTime} 计划支出`,
         date: p.targetDate,
-        daysLeft: daysBetweenIso(today, p.targetDate),
+        daysLeft: isValidIsoDate(p.targetDate) ? daysBetweenIso(today, p.targetDate) : 0,
         amountCents: p.amountCents,
         displayCents: convertToDisplay(p.amountCents, p.currency),
         currency: p.currency,
@@ -93,7 +94,7 @@ export function TicketDeckCard() {
       title: s.name,
       subtitle: `${s.cycle} · 待扣`,
       date: s.nextDate,
-      daysLeft: daysBetweenIso(today, s.nextDate),
+      daysLeft: isValidIsoDate(s.nextDate) ? daysBetweenIso(today, s.nextDate) : 0,
       amountCents: s.amountCents,
       displayCents: convertToDisplay(s.amountCents, s.currency),
       currency: s.currency,
@@ -179,8 +180,11 @@ export function TicketDeckCard() {
   const n = items.length;
   const safeIdx = ((Math.round(deckPos) % n) + n) % n;
   const active = items[safeIdx];
-  const targetDateObj = new Date(`${active.date}T00:00:00`);
-  const dateReadable = `${WEEKDAYS[targetDateObj.getDay()]} · ${targetDateObj.getMonth() + 1}月${targetDateObj.getDate()}日`;
+  const validActiveDate = isValidIsoDate(active.date);
+  const targetDateObj = validActiveDate ? new Date(`${active.date}T00:00:00`) : null;
+  const dateReadable = targetDateObj
+    ? `${WEEKDAYS[targetDateObj.getDay()]} · ${targetDateObj.getMonth() + 1}月${targetDateObj.getDate()}日`
+    : '日期待定';
 
   const step = (delta: number) => {
     animateToTarget(Math.round(posRef.current) + delta, 240);
@@ -342,7 +346,12 @@ export function TicketDeckCard() {
           const rotateDeg = offset * 8.2;
           const scale = Math.max(0.8, 1 - absOff * 0.085);
           const zIndex = Math.round(30 - absOff * 10);
-          const opacity = absOff <= 2 ? Math.max(0.56, 1 - absOff * 0.2) : Math.max(0, 0.6 - (absOff - 2) * 1.1);
+          let opacity = absOff <= 2 ? Math.max(0.56, 1 - absOff * 0.2) : Math.max(0, 0.6 - (absOff - 2) * 1.1);
+          if (n > 1 && n <= 4) {
+            const halfN = n / 2;
+            const seamFade = Math.max(0, Math.min(1, (halfN - absOff) / 0.35));
+            opacity *= seamFade;
+          }
           const bodyOpacity = Math.max(0, Math.min(1, 1 - absOff * 1.45));
           const borderCol = `color-mix(in srgb, ${item.color} 38%, var(--card-border))`;
 
@@ -381,15 +390,6 @@ export function TicketDeckCard() {
                 <span className="relative z-10">NO.{String(idx + 1).padStart(2, '0')}</span>
               </div>
 
-              <span
-                className="ticket-notch-l border-r z-20"
-                style={{ background: 'rgb(var(--card-rgb))', borderColor: borderCol }}
-              />
-              <span
-                className="ticket-notch-r border-l z-20"
-                style={{ background: 'rgb(var(--card-rgb))', borderColor: borderCol }}
-              />
-
               <div className="relative z-10 px-4 pt-3 pb-3" style={{ opacity: bodyOpacity }}>
                 <HaloWatermark
                   color={item.color}
@@ -405,7 +405,7 @@ export function TicketDeckCard() {
 
                 <div className="text-sm font-extrabold text-main truncate mt-2">{item.title}</div>
                 <div className="text-[11px] text-sub/85 mt-0.5 truncate font-medium">
-                  {item.date.slice(5)} · {item.subtitle}
+                  {(isValidIsoDate(item.date) ? item.date.slice(5) : '--')} · {item.subtitle}
                 </div>
 
                 <TicketSawtoothSeam

@@ -7,7 +7,7 @@ import { config } from '../config.js';
 import { getDb } from '../db/connection.js';
 import { refreshFxRatesFromPublicApi } from './rates.js';
 import { sendUserWebhook } from '../utils/webhook.js';
-import { formatMoney, todayIsoDate } from '../utils/money.js';
+import { daysAgoIsoDate, formatMoney, todayIsoDate } from '../utils/money.js';
 import type { CurrencyCode, WebhookProvider } from '../../../shared/types.js';
 
 const execFileAsync = promisify(execFile);
@@ -55,9 +55,15 @@ export async function runSqliteHotBackup(): Promise<{ filePath: string; encrypte
 
 export function purgeExpiredTrash(): number {
   const db = getDb();
-  const cutoff = new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10);
-  const res = db.prepare(`DELETE FROM transactions WHERE deleted_at IS NOT NULL AND deleted_at < ?`).run(cutoff);
-  return Number(res.changes || 0);
+  const cutoff = daysAgoIsoDate(30);
+  let total = 0;
+  for (const table of ['transactions', 'planned_expenses', 'subscriptions', 'loans']) {
+    const res = db
+      .prepare(`DELETE FROM ${table} WHERE deleted_at IS NOT NULL AND substr(deleted_at, 1, 10) < ?`)
+      .run(cutoff);
+    total += Number(res.changes || 0);
+  }
+  return total;
 }
 
 async function dispatchDueReminders(): Promise<void> {
@@ -72,7 +78,7 @@ async function dispatchDueReminders(): Promise<void> {
            us.webhook_provider, us.webhook_url, us.webhook_extra
     FROM planned_expenses p
     JOIN user_settings us ON us.user_id = p.user_id
-    WHERE p.done = 0 AND p.notified_at IS NULL
+    WHERE p.done = 0 AND p.deleted_at IS NULL AND p.notified_at IS NULL
       AND p.target_date = ? AND p.remind_time <= ?
       AND us.webhook_enabled = 1 AND us.webhook_provider != 'none' AND us.webhook_url != ''
   `).all(today, hhmm) as Array<Record<string, unknown>>;
@@ -96,7 +102,7 @@ async function dispatchDueReminders(): Promise<void> {
            us.webhook_provider, us.webhook_url, us.webhook_extra
     FROM subscriptions s
     JOIN user_settings us ON us.user_id = s.user_id
-    WHERE s.active = 1 AND s.next_date = ? AND (s.last_notified_date IS NULL OR s.last_notified_date != ?)
+    WHERE s.active = 1 AND s.deleted_at IS NULL AND s.next_date = ? AND (s.last_notified_date IS NULL OR s.last_notified_date != ?)
       AND us.webhook_enabled = 1 AND us.webhook_provider != 'none' AND us.webhook_url != ''
   `).all(today, today) as Array<Record<string, unknown>>;
 

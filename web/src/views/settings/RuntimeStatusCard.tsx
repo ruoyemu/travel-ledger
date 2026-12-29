@@ -48,7 +48,7 @@ export function RuntimeStatusCards({
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 900);
       try {
-        const res = await fetch('/api/health', { signal: controller.signal });
+        const res = await fetch('/api/healthz', { signal: controller.signal });
         setDbMode(res.ok ? 'sqlite' : 'local');
       } catch {
         setDbMode('local');
@@ -162,20 +162,20 @@ export function RuntimeStatusCards({
         <button
           type="button"
           onClick={onJumpToWebhook}
-          className="col-span-2 sm:col-span-1 rounded-[15px] bg-subtle border border-hairline hover:border-[var(--accent)] p-4 flex flex-col justify-between min-h-[144px] text-left transition cursor-pointer"
+          className="col-span-2 sm:col-span-1 rounded-[15px] bg-subtle border border-hairline hover:border-[var(--accent)] p-4 flex flex-row items-center gap-3.5 sm:flex-col sm:items-stretch sm:justify-between min-h-[84px] sm:min-h-[144px] text-left transition cursor-pointer"
         >
           <span className="w-9 h-9 rounded-[11px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
             {settings?.webhookEnabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
           </span>
-          <div className="mt-3">
+          <div className="sm:mt-3 min-w-0 flex-1">
             <div className="text-xs text-sub">OpenClaw 每日提醒</div>
             <div className={`text-[15px] font-bold mt-0.5 ${settings?.webhookEnabled ? 'text-income' : 'text-main'}`}>
               {settings?.webhookEnabled ? '已启用' : '未启用'}
             </div>
-            <div className="text-[11px] text-dim mt-1.5 leading-relaxed">
+            <div className="text-[11px] text-dim mt-1 sm:mt-1.5 leading-relaxed">
               {settings?.webhookEnabled && settings.webhookProvider !== 'none'
                 ? `${WEBHOOK_PROVIDER_NAMES[settings.webhookProvider]} 已接入`
-                : '未配置'}
+                : '点击配置 Webhook 推送提醒'}
             </div>
           </div>
         </button>
